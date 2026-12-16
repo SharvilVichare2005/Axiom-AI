@@ -98,7 +98,7 @@ export default function ProjectDefensePanel({
     },
     {
       q: "6. Does this system leak client data to cloud providers?",
-      a: "Zero cloud data leakage. Axiom AI runs completely on local hardware using Ollama (qwen2.5:7b-instruct / llama3.1), with AES-256 encrypted database storage for all uploaded contracts, satisfying corporate attorney-client privilege and GDPR / Indian DPDP data residency requirements.",
+      a: "Axiom uses the configured Ollama server for inference. Uploaded contracts are encrypted in storage. When enabled, Nhost receives encrypted workspace records and readable process metadata. Sending a client report shares the full PDF through the configured email provider.",
     },
     {
       q: "7. Why is openpyxl / pandas used for Excel export instead of plain CSV?",

@@ -1,0 +1,147 @@
+AXIOM AI  |  30 OR 60?  |  45-SECOND PRE-LAUNCH FILM
+
+Create a premium, silent 45-second product advertisement for Axiom AI, an AI-assisted contract review workspace.
+
+Start from scratch. Build the documents, typography, cursor and interface as editable layers. Use no screenshots, screen recordings, stock footage, voiceover, music or sound effects. The entire story must work on mute.
+
+Format     16:9 landscape, 3840 × 2160, 30 fps, exactly 1,350 frames
+Audience   Legal teams and business owners reviewing agreements before signing
+Release    Pre-launch. End on “Coming soon” without a URL, QR code or sign-up button.
+
+CREATIVE DIRECTION
+
+Tell one story. A services agreement and a work order give two different deadlines for the same invoice. Follow the two numbers from the page, through Axiom’s Clause clash review, and back to the exact words a person needs to check.
+
+Use warm ivory paper, deep pine green, soft mint and champagne gold. Light the paper from the upper left so the edges cast fine shadows. Keep the camera close enough to see the grain of the paper in the opening. Let the interface become crisp and flat as the viewer begins reading.
+
+Use Playfair Display for headlines and DM Sans for controls and supporting text. Match Axiom’s ivory canvas (#FCFCF9), pine sidebar (#082E27), gold accents (#E6C89A) and violet Clause clash banner (#443969). Preserve the gold courthouse icon, ivory Axiom lettering and small raised gold AI.
+
+Optional motion reference if available on the editing machine
+G:\Study\AI Videos\AI Video Edit - Assets\Styles folder used in the video
+
+PART 1 — THE PROBLEM   0:00–0:08
+
+0:00–0:03
+Open on a sheet of ivory paper. The heading “Services Agreement” is just in focus. A thin gold rule travels beneath a single sentence.
+
+“The client must pay each design invoice within 30 days of receipt.”
+
+Settle on “30 days” in sharp focus.
+
+0:03–0:06
+A second page marked “Work Order” slides up beneath the first. Align the two sentences word for word, one above the other.
+
+“The client must pay each design invoice within 60 days of receipt.”
+
+Let the matching words soften. Keep “30 days” and “60 days” crisp. Hold both numbers in the same frame.
+
+0:06–0:08
+Pull back just enough to reveal a question in the margin.
+
+    Same invoice. Which deadline?
+
+The gold underlines lift off the paper and curve into the fine loops of Axiom’s green and gold orb.
+
+PART 2 — THE REVEAL   0:08–0:14
+
+0:08–0:11
+The orb settles over a deep pine background. Reveal the courthouse wordmark, then the headline.
+
+    Meet Axiom AI
+
+0:11–0:14
+The two sheets move into the same plane. Their matching lines align again as a short caption appears.
+
+    Compare contracts. Spot conflicting terms.
+
+Follow the orb as it shrinks into its actual position above “How can I help?” in Axiom AI Chat.
+
+PART 3 — THE PRODUCT   0:14–0:36
+
+Recreate the signed-in member workspace. Use a clean account with the two fictional files already saved. Keep the account footer outside the camera frame.
+
+SCENE 3A — CHOOSE THE REVIEW   0:14–0:18
+
+Start wide enough to see the pine sidebar and ivory chat panel. Under “Document reviews” preserve the order of the four options.
+
+    Full review
+    M&A diligence
+    Construction
+    Clause clash
+
+Glide toward “Clause clash”. A single cursor click reveals the violet banner with its fine lavender wave pattern and the actual subtitle.
+
+    Compare conflicting terms and check which version takes priority.
+
+SCENE 3B — SELECT THE DOCUMENTS   0:18–0:23
+
+Under “Choose at least two documents”, click “My files”. In the “My documents” dialog, select Services Agreement.txt first, then Work Order.txt. Show a check beside each and click “Done · 2/5”.
+
+Return to the two selected file chips. Let “Start review” become active only after both files are selected. Click it once.
+
+SCENE 3C — FOLLOW THE REVIEW   0:23–0:27
+
+Track across the four numbered tabs under “Review results”. Preserve their green, blue, terracotta and violet accents.
+
+    01  Document overview
+    02  Clause analysis
+    03  Risk assessment
+    04  Suggested fixes
+
+Compress elapsed time with a gentle moving reflection across the tabs. Each stage moves from “Waiting” to “Running” to “Complete” in sequence. Finish on “4 of 4 complete”. Keep the first tab selected until the cursor clicks “Risk assessment”.
+
+SCENE 3D — TRACE THE CONFLICT   0:27–0:33
+
+Make this the visual highlight. Hold the risk card on the left and “Source passages (2)” on the right. Keep a small editorial caption reading “Illustrative review” outside the interface throughout this example.
+
+Under “Key takeaway”, use this illustrative finding.
+
+    R1 — Two payment deadlines. Neither document says which takes priority.
+
+In the detail below, show the two quoted phrases with their small superscript citations.
+
+    “within 30 days of receipt” [1]
+    “within 60 days of receipt” [2]
+
+The cursor expands the two source rows in order. As each opens, draw a fine gold line from the citation to its matching phrase in the original sentence. Use the same two sentences from the opening. The lines are film graphics. Keep the actual controls unchanged.
+
+For one full second, hold both highlighted deadlines side by side with the finding. Match their position and scale to the opening shot.
+
+SCENE 3E — THE NEXT QUESTION   0:33–0:36
+
+Click “Suggested fixes”. Keep the illustrative label visible. Focus on a single proposed action.
+
+    R1 — Agree on one deadline and update both documents.
+
+Glide down to “Download PDF report”. Click once. Use the white edge of a report page as a transition out of the workspace.
+
+PART 4 — PAYOFF AND END CARD   0:36–0:45
+
+0:36–0:40
+Two paper edges settle side by side. The original “30 days” and “60 days” remain visible. A fine gold bracket joins them in the margin. Reveal the line below and give it room to breathe.
+
+    Catch the conflict before you sign.
+
+0:40–0:45
+The bracket straightens into the base of the gold courthouse icon. Ease out to the full wordmark on deep pine. Hold the complete end card still for the final three seconds.
+
+    Axiom AI
+    AI-assisted contract review
+    Coming soon
+
+Finish with one soft sweep of light across the gold icon before the final hold.
+
+MOTION AND PRODUCT ACCURACY
+
+• Carry one element across each transition. Use restrained camera moves, soft shadows and subtle parallax. Keep text still and sharp while it is being read.
+• Use the two opening sentences as the complete contents of the fictional text files. Keep the agreement first and the work order second in the selection order and citations.
+• The example is scripted. Do not present it as a measured result. Keep the product’s reminder visible in the review layout, “Agents review selected excerpts. Check the original documents for missed terms.”
+• Leave the deadline unresolved. Never animate an automatic contract edit, a winning clause, a legal approval or a signature.
+• Exclude personal details, browser chrome, developer tools, demo sign-in, performance figures, pricing and availability claims.
+• Export a silent master with no audio track. Inspect the final frame for stray URLs, placeholders and editor controls.
+
+LOCAL DESIGN REFERENCES FOR THE EDITOR
+
+src/components/PortalAccess.tsx and src/portals.css — wordmark and typography
+src/components/MemberChat.tsx and src/components/MemberChat.css — orb, sidebar, file selector, review tabs and source panel
+src/components/ReportStage.tsx and shared/reviews.ts — report cards, citations and exact product labels

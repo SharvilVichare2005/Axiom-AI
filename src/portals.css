@@ -541,3 +541,27 @@
   .access *, .admin-portal { animation: none !important; }
   
 }
+.login-reveal {
+  position:fixed; inset:0; z-index:9999; display:flex; flex-direction:column; align-items:center;
+  justify-content:center; gap:24px; background:radial-gradient(ellipse at 36% 25%,#144b3e,#041f1a);
+  animation:welcome-out 1.4s ease both;
+}
+.login-reveal .mc-orb { animation:welcome-orb 1.35s cubic-bezier(.16,.75,.22,1) both; filter:brightness(1.65) saturate(.8); }
+.login-reveal .axiom-logo {font-size:clamp(44px,6vw,76px);animation:welcome-type .63s .1s cubic-bezier(.15,.85,.25,1) both}
+.login-reveal .axiom-logo svg {width:1.1em;height:1.1em}
+@keyframes welcome-orb {from{opacity:0;transform:scale(.58) rotate(-55deg)} 45%{opacity:1} to{transform:scale(1) rotate(15deg)}}
+@keyframes welcome-type {from{opacity:0;transform:translateY(14px);clip-path:inset(0 100% 0 0)}to{opacity:1;transform:none;clip-path:inset(0)}}
+@keyframes welcome-out {0%,70%{opacity:1}100%{opacity:0;visibility:hidden}}
+@media (prefers-reduced-motion:reduce){.login-reveal{display:none}}
+.login-reveal .mc-orb { width:clamp(110px,16vw,156px);height:auto;filter:drop-shadow(0 8px 28px #5ce5b932) }
+.login-reveal .welcome-rule {width:92px;height:2px;background:linear-gradient(90deg,transparent,#e6c89a,transparent);animation:welcome-line .65s .18s both}
+@keyframes welcome-line { from {transform:scaleX(0)} to {transform:scaleX(1)} }
+.failure-help {position:fixed;z-index:5000;right:18px;bottom:22px;width:min(360px,calc(100vw - 36px));max-height:46vh;overflow:auto;padding:18px 20px;background:#fcfcf9;color:#13352b;border:1px solid #c7dfd4;border-radius:16px;box-shadow:0 12px 46px #07251f30;font:15px/1.5 var(--sans)}
+.failure-help strong {display:flex;align-items:center;gap:8px;color:#12634f}
+.failure-help p {margin:9px 0;overflow-wrap:anywhere}
+.failure-help small {color:#53665f}
+.failure-help button {float:right;display:flex;background:none;border:0;padding:4px}
+.client-letter {background:white;border-radius:12px;overflow:hidden;padding-bottom:20px}
+.client-letter header {background:#103f33;color:#f7d89e;font:26px var(--display);padding:16px 22px}
+.client-letter h4 {font:26px var(--display);margin:20px 22px}
+.mr .client-letter p,.client-letter small {display:block;margin:12px 22px;line-height:1.5}

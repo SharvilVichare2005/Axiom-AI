@@ -30,8 +30,8 @@ const components:Components = {
   h4:({children})=><h4>{labels(children)}</h4>,
 };
 
-export const ReportStage = memo(function ReportStage({index,name,content,running}:{
-  index:number; name:string; content?:string; running:boolean;
+export const ReportStage = memo(function ReportStage({index,name,content,running,brief}:{
+  index:number; name:string; content?:string; brief?:string; running:boolean;
 }){
   const [closed,setClosed]=useState(false);
   const Icon=icons[index];
@@ -44,6 +44,7 @@ export const ReportStage = memo(function ReportStage({index,name,content,running
       {content&&<ChevronDown size={17} style={{transform:closed?"":"rotate(180deg)"}}/>}
     </button>
     {content&&!closed&&<div className="report-copy">
+      {brief&&<div className="reader-brief"><b>Key takeaway</b><Markdown skipHtml components={components}>{brief}</Markdown></div>}
       <Markdown remarkPlugins={[remarkGfm]} components={components} skipHtml>{content}</Markdown>
     </div>}
   </article>;

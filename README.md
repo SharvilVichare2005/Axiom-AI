@@ -5,7 +5,7 @@
 [![Institution: Kolhapur Institute of Technology](https://img.shields.io/badge/Institution-Kolhapur%20Institute%20of%20Technology-blue)](https://www.kitcoek.in/)
 [![Department: CSE (AI/ML)](https://img.shields.io/badge/Department-CSE%20(AI%2FML)-green)](#)
 [![Paper: Research Architecture](https://img.shields.io/badge/Research%20Paper-LangGraph%204--Agent%20DAG-orange)](#)
-[![Zero Cloud Leakage: 100% Local Inference](https://img.shields.io/badge/Privacy-100%25%20Local%20Ollama%20(Zero%20Cloud%20Leakage)-brightgreen)](#)
+[Workspace storage and report delivery](#workspace-storage-and-report-delivery)
 
 > **Research Paper Title:** *Axiom AI: A Multi-Agent LangGraph Architecture for Automated Legal Contract Analysis and M&A Risk Evaluation*  
 > **Authors:** Shardul Swami, **Sharvil Vichare**, Ritesh Bondre, Pratik Gurav, Veda Paralkar  
@@ -110,6 +110,16 @@ This automatically:
 
 ---
 
+### Workspace storage and report delivery
+
+SQLite and the server data directory remain the live store. One API instance owns this state. A server with a configured `NHOST_DATABASE_URL` automatically queues existing and future non-demo workspace records for one-way sync. The connection uses TLS with certificate verification and the service role needs write access to the existing `axiom_private` schema. Keep the URL and encryption key server-side.
+
+- **Admin portal → Nhost** shows the last successful sync, pending changes and recent local operations. Owners can pause or resume their workspace. In-flight writes may finish. A pause preserves previously synced rows and queues changes including deletions. Resuming sends the latest state. There is no application expiry on synced records. Provider retention and quotas still apply.
+- **workspace_records** stores an encrypted copy of workspace and user profiles, verification and invitation metadata, documents, conversations, matters, reviews, reports, feedback, audit events and playbooks. Only uploads stored in SQLite include the original file bytes. Record IDs, table names, workspace IDs, installation IDs and update times are visible. The payload uses Node V8 serialization inside the existing AXM1 encryption format. The application excludes password hashes, session data, invitation and verification tokens, SMTP secrets and encryption keys.
+- **process_runs** shows operation names, user and workspace IDs, the latest review stage, timestamps and outcomes in the private schema. Short operations can finish before the next sync. The mirror is not a full system backup. Preserve the original server database, associated files and encryption key separately. No automatic recovery or read failover is provided.
+- **Email report to client** uses the configured Axiom AI sender and the verified member as Reply-To. A suggestion uses the review title and short highlights with the configured Ollama drafting model. Always check the recipient, message and full PDF before sending. Delivery is limited to one submission per report and the originating session for 30 minutes. The download remains available in saved reports. Without verified SMTP delivery, members can draft and download.
+- **Troubleshooting** sends the failure category and built-in guidance to the drafting model. It does not forward exception details or contract text. Built-in guidance remains available if inference fails.
+
 ### First sign-in and email delivery
 
 1. Choose **User portal** for a personal member account or **Admin portal** for a new team administrator account. Select **Create account** and save your workspace ID. Verification opens the matching dashboard. To join an existing team, use its invitation. Existing owners sign in through **Admin portal**.
@@ -143,7 +153,7 @@ When presenting this project to your college evaluators and external examiners:
 ### Step 1: 1-Click Evaluation Access
 - Open `http://127.0.0.1:5173/` in development mode.
 - Use the local demo session or sign in with a development workspace account.
-- Notice the **Ollama Online & Ready** status pill indicating 100% private execution with zero cloud data leakage.
+- The Ollama indicator shows model availability. Workspace sync and SMTP have separate controls.
 
 ### Step 2: Show the Research Benchmark Tab
 - Click **Research Benchmark** in the sidebar.

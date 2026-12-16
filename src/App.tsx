@@ -1,6 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { readJsonLines } from "../shared/ndjson";
-import MemberChat from "./components/MemberChat";
+import FailureHelp,{failure} from "./components/FailureHelp";
+import {issueFor} from "../shared/assistance";
+import { Orb } from "./components/Orb";
+const MemberChat=lazy(()=>import("./components/MemberChat"));
 import UserDashboard from "./components/UserDashboard";
 import PortalAccess, { Wordmark, type Session } from "./components/PortalAccess";
 import {
@@ -62,7 +65,7 @@ type Health = {
 };
 const sections = [
   ["Workspace", [
-    ["Overview", Grid2X2], ["Contract review", FileSearch], ["Documents", FolderOpen],
+    ["Admin portal", Grid2X2], ["Overview", Users], ["Contract review", FileSearch], ["Documents", FolderOpen],
     ["Matters", BriefcaseBusiness], ["Assistant", MessageSquareText], ["History", History],
   ]],
   ["Resources", [
@@ -70,7 +73,7 @@ const sections = [
     ["Research Benchmark", Award], ["Project Defense", BookOpen],
   ]],
   ["Account", [
-    ["Admin portal", Users], ["Settings", Settings2], ["Help & feedback", CircleHelp],
+    ["Settings", Settings2], ["Help & feedback", CircleHelp],
   ]],
 ] as const;
 const starters = [
@@ -95,6 +98,12 @@ const starters = [
 ] as const;
 export default function App() {
   const [session, setSession] = useState<Session | null>();
+  const [welcome, setWelcome] = useState(false);
+  useEffect(() => {
+    if (!welcome) return;
+    const id = window.setTimeout(() => setWelcome(false), 1450);
+    return () => window.clearTimeout(id);
+  }, [welcome]);
   useEffect(() => {
     // A pasted link can change only the fragment of an already-open portal.
     const openAccountLink = () => {
@@ -118,8 +127,12 @@ export default function App() {
     return () => controller.abort();
   }, []);
   if (session === undefined) return <div className="opening"><LoaderCircle className="spin" /> Opening Axiom…</div>;
-  if (!session) return <PortalAccess onSession={data => setSession(data)} />;
-  return <Workspace {...session} adminStart={session.user.role !== "member"} />;
+  if (!session) return <PortalAccess onSession={data => { setWelcome(!matchMedia("(prefers-reduced-motion: reduce)").matches); setSession(data); }} />;
+  return <>
+    <FailureHelp csrf={session.csrfToken}/>
+    <Workspace {...session} adminStart={session.user.role !== "member"} />
+    {welcome && <div className="login-reveal" aria-hidden="true"><Orb welcome /><Wordmark /><span className="welcome-rule"/></div>}
+  </>;
 }
 
 function Workspace({ user, csrfToken, adminStart }: Session & { adminStart: boolean }) {
@@ -179,7 +192,12 @@ function Workspace({ user, csrfToken, adminStart }: Session & { adminStart: bool
   const api = useCallback(async (path: string, init: RequestInit = {}) => {
     const headers = new Headers(init.headers);
     headers.set("x-csrf-token", csrfToken);
-    const response = await fetch(path, { ...init, headers });
+    const interactive=!["/api/auth/session","/api/admin/nhost"].includes(path);
+    const response = await fetch(path, { ...init, headers }).catch(error=>{
+      if(interactive&&!init.signal?.aborted)failure("network");
+      throw error;
+    });
+    if(interactive&&!response.ok&&response.status!==401)failure(issueFor(path,response.status));
     if (response.status === 401) window.location.reload();
     if (response.status === 403) {
       const current = await fetch("/api/auth/session").then((r) => r.ok ? r.json() : null);
@@ -187,6 +205,12 @@ function Workspace({ user, csrfToken, adminStart }: Session & { adminStart: bool
     }
     return response;
   }, [csrfToken]);
+  useEffect(()=>{
+    const check=()=>{void api("/api/auth/session").catch(()=>{});};
+    const timer=window.setInterval(check,30000);
+    window.addEventListener("focus",check);
+    return ()=>{clearInterval(timer);window.removeEventListener("focus",check);};
+  },[api]);
   const latest = useRef(0);
   const loadWorkspace = useCallback(async () => {
     const request = ++latest.current;
@@ -275,17 +299,18 @@ function Workspace({ user, csrfToken, adminStart }: Session & { adminStart: bool
       let text = "";
       for await (const event of readJsonLines<ChatEvent>(r)) {
         if (controller.signal.aborted) return;
-        if ("error" in event) throw Error(event.error);
+        if ("error" in event){failure("chat");throw Error(event.error);}
         if ("delta" in event) {
           text += event.delta;
           setMessages([...next, { role: "assistant", content: text }]);
         } else {
           setConversationId(event.conversationId);
+          if(event.answer.startsWith("Local model unavailable."))failure("chat");
           setMessages([...next, { role: "assistant", content: event.answer, sources: event.sources }]);
           return;
         }
       }
-      throw Error("Response interrupted. Please retry.");
+      failure("chat");throw Error("Response interrupted. Please retry.");
     } catch (e) {
       if (controller.signal.aborted) {
         setMessages(messages);
@@ -420,19 +445,19 @@ function Workspace({ user, csrfToken, adminStart }: Session & { adminStart: bool
     navigate("Assistant");
     requestAnimationFrame(() => input.current?.focus());
   }
-  if (!canManage) return <MemberChat api={api} email={user.email} demo={user.workspaceSlug === "axiom-preview"}
+  if (!canManage) return <Suspense fallback={<div className="opening"><LoaderCircle className="spin"/>Opening…</div>}><MemberChat api={api} email={user.email} demo={user.workspaceSlug === "axiom-preview"}
     docs={docs} selected={attachments} select={attach} history={history} active={conversationId}
     messages={messages} query={query} setQuery={setQuery} busy={busy} uploading={uploading}
     loading={loading || openingChat} failed={loadError} retry={loadWorkspace} toast={toast}
     upload={upload} remove={removeDocument} logout={logout} open={openConversation}
     ready={health?.ai.available} send={(riskCheck, review) => void send(query, riskCheck, review)} stop={() => chatRequest.current?.abort()}
-    reset={() => {setConversationId(""); setMessages([]); attach([]); setQuery("");}} />;
-  const pageName = (label: string) => label === "Overview" ? "Dashboard" : label;
+    reset={() => {setConversationId(""); setMessages([]); attach([]); setQuery("");}} /></Suspense>;
+  const pageName = (label: string) => label === "Overview" ? "Review overview" : label === "Admin portal" ? "Admin dashboard" : label;
   return (
     <div className="workspace-shell">
       <aside className={"sidebar " + (mobile ? "open" : "")}>
         <div className="side-brand">
-          <button className="brand-lockup" onClick={() => navigate("Overview")}><Wordmark /></button>
+          <button className="brand-lockup" onClick={() => navigate("Admin portal")}><Wordmark /></button>
         </div>
         <nav className="side-nav screenshot-nav" aria-label="Main navigation">
           {sections.map(([title, items]) => (
@@ -671,7 +696,7 @@ function Workspace({ user, csrfToken, adminStart }: Session & { adminStart: bool
                     <div className="doc-details">
                       <b>{d.name}</b>
                       <small>
-                        {(d.size / 1024).toFixed(0)} KB · Added{" "}
+                        {d.size < 1024 ? d.size + " B" : Math.round(d.size / 1024) + " KB"} · Added{" "}
                         {new Date(d.created_at).toLocaleDateString()}
                       </small>
                     </div>
@@ -870,7 +895,7 @@ function Workspace({ user, csrfToken, adminStart }: Session & { adminStart: bool
                   vault
                 </strong>
                 <p>
-                  Documents remain in your local workspace. Select a document in
+                  Documents are stored in your workspace and may sync to Nhost. Select a document in
                   the Assistant to retrieve relevant excerpts for a question.
                 </p>
                 <button
@@ -1038,8 +1063,7 @@ function Workspace({ user, csrfToken, adminStart }: Session & { adminStart: bool
               </form>
             </div>
             <p className="ma-privacy-note">
-              Feedback is stored encrypted in this workspace and is not sent to
-              an external service.
+              Feedback is encrypted and included in workspace sync when enabled.
             </p>
           </section>
         ) : null}

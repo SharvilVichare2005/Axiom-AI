@@ -104,7 +104,7 @@ test("auth sessions, stable CSRF, role checks, and single-use workspace invitati
   assert.equal(login.status, 200);
   const loginBody = (await login.json()) as {
     csrfToken: string;
-    user: { role: string };
+    user: { role: string; workspaceId:number };
   };
   assert.equal(loginBody.user.role, "owner");
   const cookie = login.headers.get("set-cookie")?.split(";")[0];
@@ -348,6 +348,14 @@ test("auth sessions, stable CSRF, role checks, and single-use workspace invitati
   });
   assert.equal(memberList.status, 403);
 
+  const target=db.prepare("SELECT id FROM users WHERE email=? AND workspace_id=?").get(memberCredentials.email,loginBody.user.workspaceId) as {id:number};
+  const changeAccess=(action:string)=>request("/api/auth/members/"+target.id+"/access",json({action},{...sessionHeaders,"x-csrf-token":loginBody.csrfToken}));
+  assert.equal((await changeAccess("logout")).status,204);
+  assert.equal((await request("/api/auth/session",{headers:{cookie:memberCookie!}})).status,401);
+  assert.equal((await changeAccess("block")).status,204);
+  assert.equal((await post("login",memberCredentials)).status,401);
+  assert.equal((await changeAccess("unblock")).status,204);
+  assert.equal((await post("login",memberCredentials)).status,200);
   const logout = await request("/api/auth/logout", {
     ...json({}, { ...sessionHeaders, "x-csrf-token": loginBody.csrfToken }),
   });

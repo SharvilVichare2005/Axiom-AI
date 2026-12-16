@@ -1,5 +1,9 @@
+import { Orb } from "./Orb";
+import {failure} from "./FailureHelp";
+import { ClientReport } from "./ClientReport";
+import { FileDownload } from "./FileDownload";
 import { useEffect, useRef, useState } from "react";
-import { Building2, HardHat, ScanText, Mail, ArrowUp, Check, FileText, Files, GitCompareArrows, LoaderCircle, LogOut, Menu, MessageSquare, Paperclip, Plus, Search, ShieldAlert, Sparkles, Square, Trash2, X } from "lucide-react";
+import { Maximize2, Minimize2, Building2, HardHat, ScanText, ArrowUp, Check, FileText, Files, GitCompareArrows, LoaderCircle, LogOut, Menu, MessageSquare, Paperclip, Plus, Search, ShieldAlert, Sparkles, Square, Trash2, X } from "lucide-react";
 import { Wordmark } from "./PortalAccess";
 import "./MemberChat.css";
 import { ReportStage } from "./ReportStage";
@@ -39,20 +43,19 @@ const actions = [
   [GitCompareArrows,"Compare files","Compare the attached documents on fees, obligations, deadlines, liability and termination. Show differences with citations from each file."],
 ] as const;
 
-function Orb() {
-  return <svg className="mc-orb" width="104" height="104" viewBox="-52 -52 104 104" aria-hidden="true">
-    <defs><linearGradient id="silk" x1="0" y1="0" x2="1" y2="0.85">
-      <stop stopColor="#b18842"/><stop offset=".34" stopColor="#3bbca4"/><stop offset=".68" stopColor="#076752"/><stop offset="1" stopColor="#0e3833"/>
-    </linearGradient></defs>
-    {Array.from({length:56},(_,i)=><ellipse key={i} rx={28+5*Math.cos(i*Math.PI/14)} ry="43" cx="3" transform={"rotate("+i*360/56+")"} fill="none" stroke="url(#silk)" strokeWidth=".82" opacity=".72"/>)}
-    <path fill="#14624e" d="M0 -16Q2 -2 15 0Q2 2 0 16Q-2 2 -15 0Q-2 -2 0 -16"/>
-  </svg>;
-}
-
 export default function MemberChat(chat: Props) {
   const [menu, setMenu] = useState(false);
   const [search, setSearch] = useState("");
   const [minimum, setMinimum] = useState(0);
+  const [expanded,setExpanded]=useState(false);
+  useEffect(()=>{
+    if(!expanded) return;
+    const restore=(event:KeyboardEvent)=>{
+      if(event.key==="Escape" && !dialog.current?.open) setExpanded(false);
+    };
+    window.addEventListener("keydown",restore);
+    return ()=>window.removeEventListener("keydown",restore);
+  },[expanded]);
   const [mode,setMode]=useState<Mode>();
   const review=tools.find(t=>t.key===mode);
   const [files,setFiles]=useState<Partial<Record<Mode,number[]>>>({});
@@ -71,7 +74,11 @@ export default function MemberChat(chat: Props) {
     const el=thread.current;
     if (el) el.scrollTop=el.scrollHeight;
   },[p.messages]);
+  const [saved,setSaved]=useState<{id:string;filename:string;created_at:string}[]>([]);
+  const [archiveError,setArchiveError]=useState(false);
   function library() {
+    setArchiveError(false);
+    void p.api("/api/member-review/reports").then(r=>{if(!r.ok)throw Error();return r.json()}).then(setSaved).catch(()=>setArchiveError(true));
     setMenu(false);
     setSearch("");
     dialog.current?.showModal();
@@ -90,7 +97,7 @@ export default function MemberChat(chat: Props) {
     if (needsFiles) return p.docs.length ? library() : file.current?.click();
     if (!locked && p.query.trim()) {p.send(p.query === actions[1][2]); setMinimum(0);}
   }
-  return <div className="mc">
+  return <div className={expanded?"mc mc-expanded":"mc"}>
     {menu && <button className="mc-mask" aria-label="Close navigation" onClick={()=>setMenu(false)}/>}
     <aside className={"mc-side"+(menu?" visible":"")}>
       <Wordmark/>
@@ -109,10 +116,16 @@ export default function MemberChat(chat: Props) {
         <button title="Sign out" aria-label="Sign out" onClick={p.logout}><LogOut size={17}/></button>
       </footer>
     </aside>
-    <main className={"mc-main"+(chatting&&!mode?" chatting":"")}>
+    <main className={"mc-main"+(mode?" mc-review":"")+(chatting&&!mode?" chatting":"")}>
       <header><button className="mc-menu" aria-label="Open navigation" onClick={()=>setMenu(true)}><Menu size={19}/></button>
         <Sparkles size={17}/>{review?.name || "Axiom AI Chat"}
         <span>{p.demo ? "Shared demo · Sample files only" : p.ready===false ? "Document search" : mode?"4 agents":"Legal assistant"}</span>
+        {mode && <button className="mc-expand" aria-pressed={expanded}
+          aria-label={expanded?"Restore sidebar":"Expand report"} title={expanded?"Restore sidebar (Esc)":"Expand report"}
+          onClick={()=>setExpanded(value=>!value)}>
+          {expanded?<Minimize2 size={17}/>:<Maximize2 size={17}/>}
+          <b>{expanded?"Exit full screen":"Full screen"}</b>
+        </button>}
       </header>
       {review ? <ReviewPage key={review.key+":"+p.selected.join(",")} p={p} tool={review} locked={locked} working={working} setWorking={setWorking} library={library} upload={()=>file.current?.click()} toggle={toggle}/> : <>
       {chatting ? <div className="mc-thread" ref={thread}>
@@ -150,7 +163,7 @@ export default function MemberChat(chat: Props) {
             if(p.selected.length<min) library();else input.current?.focus();
           }}><Icon size={16}/>{title}</button>)}</div>}
       </div>
-      </>}<small className="mc-note">Check important answers against the original documents.</small>
+      </>}<small className="mc-note">Workspace admins can access files and reports. Encrypted records may sync to Nhost. Check answers against the originals.</small>
       {p.toast && <div role="status" className="toast">{p.toast}</div>}
       <input type="file" hidden ref={file} accept=".pdf,.txt,.docx,.md" onChange={e=>{
         const f=e.target.files?.[0]; if(f) p.upload(f,mode?id=>select([...selected,id]):undefined);e.target.value="";
@@ -158,7 +171,10 @@ export default function MemberChat(chat: Props) {
       <dialog ref={dialog} className="mc-library" aria-label="My documents" onClose={()=>input.current?.focus()}>
         <header>My documents<button aria-label="Close" onClick={()=>dialog.current?.close()}><X size={18}/></button></header>
         <label><Search size={16}/><input placeholder="Search my files" value={search} onChange={e=>setSearch(e.target.value)}/></label>
-        <div>{matches.map(d=><div key={d.id}>
+        <div>{archiveError&&<p role="alert">Saved reports unavailable.</p>}
+        {!!saved.length&&<><h3>Saved reports</h3>{saved.filter(r=>r.filename.toLowerCase().includes(search.toLowerCase())).map(r=>
+          <div key={r.id}><FileDownload api={p.api} pdf path={"/api/member-review/pdf/"+r.id} label={r.filename.replace("Axiom_AI_Diligence_Report_","")+" · "+new Date(r.created_at).toLocaleString()}/></div>)}<h3>Uploaded files</h3></>}
+        {matches.map(d=><div key={d.id}>
           <button aria-pressed={p.selected.includes(d.id)} disabled={locked || (p.selected.length>=5&&!p.selected.includes(d.id))}
             onClick={()=>toggle(d.id)}>{p.selected.includes(d.id)?<Check size={17}/>:<FileText size={17}/>}{d.name}</button>
           <button aria-label={"Delete "+d.name} disabled={locked} onClick={()=>p.remove(d.id)}><Trash2 size={15}/></button>
@@ -171,45 +187,39 @@ export default function MemberChat(chat: Props) {
   </div>;
 }
 
-type ReviewEvent = {step?:number;index?:number;content?:string;sources?:string[];error?:string;done?:boolean;id?:string};
+type ReviewEvent = {downloadOnly?:boolean;brief?:string;step?:number;index?:number;content?:string;sources?:string[];error?:string;done?:boolean;id?:string};
 function ReviewPage({p,tool,locked,working,setWorking,library,upload,toggle}:{
   p:Props;tool:typeof tools[number];locked:boolean;working:boolean;setWorking:(v:boolean)=>void;
   library:()=>void;upload:()=>void;toggle:(id:number)=>void;
 }){
   const [step,setStep]=useState(-1);
+  const [focus,setFocus]=useState(0);
+  const [all,setAll]=useState(false);
+  const [briefs,setBriefs]=useState<string[]>([]);
   const [parts,setParts]=useState<string[]>([]);
   const [sources,setSources]=useState<string[]>([]);
   const [error,setError]=useState("");
   const [report,setReport]=useState("");
-  const [sent,setSent]=useState(false);
+  const [downloadOnly,setDownloadOnly]=useState(false);
   const request=useRef<AbortController|null>(null);
   const required=tool.key==="clash"?2:1;
   async function run(){
     const ctrl=new AbortController();
     request.current=ctrl;
-    setWorking(true);setParts([]);setStep(0);setSources([]);setError("");setReport("");setSent(false);
+    setWorking(true);setFocus(0);setBriefs([]);setParts([]);setStep(0);setSources([]);setError("");setReport("");
     try{
       const r=await p.api("/api/member-review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:tool.key,ids:p.selected}),signal:ctrl.signal});
       if(!r.ok) throw Error((await r.json()).error);
       for await(const e of readJsonLines<ReviewEvent>(r)){
-        if(e.error) throw Error(e.error);
+        if(e.error){failure("review");throw Error(e.error);}
         if(e.sources) setSources(e.sources);
         if(e.step!==undefined) setStep(e.step);
-        if(e.content) setParts(old=>[...old,e.content!]);
-        if(e.done){setStep(4);setReport(e.id||"");return;}
+        if(e.content){setBriefs(old=>[...old,e.brief||""]); setParts(old=>[...old,e.content!]);}
+        if(e.done){setDownloadOnly(!!e.downloadOnly);setStep(4);setReport(e.id||"");return;}
       }
-      throw Error("Review interrupted.");
+      if(!ctrl.signal.aborted)failure("review");throw Error("Review interrupted.");
     }catch(e){setError(ctrl.signal.aborted?"Review stopped.":e instanceof Error?e.message:"Review unavailable.");setStep(-1);}
     finally{request.current=null;setWorking(false);}
-  }
-  async function email(){
-    setWorking(true);setError("");
-    try{
-      const r=await p.api("/api/member-review/email",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:report})});
-      if(!r.ok) throw Error((await r.json()).error);
-      setSent(true);
-    }catch(e){setError(e instanceof Error?e.message:"Email unavailable.");}
-    finally{setWorking(false);}
   }
   return <section className={"mr "+tool.key}>
     <div className="mr-title"><div><small>AXIOM AI / DOCUMENT REVIEW</small><h1>{tool.name}</h1><p>{tool.note}</p></div>
@@ -225,13 +235,29 @@ function ReviewPage({p,tool,locked,working,setWorking,library,upload,toggle}:{
       </div>
     </div>
     <p>Agents review selected excerpts. Check the original documents for missed terms.</p>
-    <div aria-live="polite">
-      {stages.map((name,i)=><ReportStage key={name} index={i} name={name} content={parts[i]} running={step===i}/>)}
+    <div className="reader-bar"><strong>Review results</strong><small role="status">{parts.length} of 4 complete</small>
+      <button aria-pressed={all} onClick={()=>setAll(!all)}>{all?"Focused view":"Compare agents"}</button>
     </div>
-    {sources.length>0&&<details><summary>Source excerpts ({sources.length})</summary>{sources.map(s=><p key={s}>{s}</p>)}</details>}
-    {step===4&&<div className="mr-panel">{report&&<a style={{display:"block",marginBottom:14,color:"#126854",fontWeight:600}} href={"/api/member-review/pdf/"+report} download>Download PDF report</a>}{sent?"Full PDF report submitted for delivery to "+p.email:report?<>
-      <p>Email the full report, including the summary and quoted document excerpts, to {p.email}. Available for 30 minutes on this page.</p>
-      <button className="mr-run" disabled={working} onClick={email}><Mail size={16}/>{working?"Sending…":"Email full PDF report"}</button></>:"Email requires a verified personal account and configured SMTP."}</div>}
+    <nav aria-label="Review agents" className="reader-tabs">
+      {stages.map((name,i)=><button key={name} className={"tone-"+i} aria-pressed={!all&&focus===i}
+        onClick={()=>{setFocus(i);setAll(false)}}>
+        <span>0{i+1}</span><b>{name}</b>
+        <small>{parts[i]?<><Check size={13}/>Complete</>:step===i?<><LoaderCircle className="spin" size={13}/>Running</>:step<0?"Ready":"Waiting"}</small>
+      </button>)}
+    </nav>
+    <div className={!all&&sources.length?"reader-body":""}>
+      <div className="report-grid">
+        {stages.map((name,i)=>(all||i===focus)&&<ReportStage key={name+String(all)} index={i} name={name} content={parts[i]} brief={briefs[i]} running={step===i}/>)}
+      </div>
+      {!!sources.length&&<aside className="reader-sources">
+        <strong><Files size={17}/>Source passages ({sources.length})</strong>
+        <p>Match bracketed numbers to these excerpts.</p>
+        {sources.map((s,i)=><details key={i}><summary>{s.split("\n")[0]}</summary><p>{s.slice(s.indexOf("\n")+1)}</p></details>)}
+      </aside>}
+    </div>
+    {step===4&&<div className="mr-panel">{report&&<FileDownload api={p.api} pdf path={"/api/member-review/pdf/"+report} label="Download PDF report"/>}{report?
+      <ClientReport downloadOnly={downloadOnly} key={report} id={report} api={p.api} sender={p.email} working={working} setWorking={setWorking}/>:
+      <p>Email requires a verified personal account and configured SMTP.</p>}</div>}
     {error&&<p role="alert">{error}</p>}
   </section>;
 }

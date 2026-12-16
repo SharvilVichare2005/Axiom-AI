@@ -10,7 +10,7 @@
     "build": "tsc --noEmit && vite build && esbuild server/index.ts server/review-worker.ts --bundle --platform=node --format=esm --packages=external --outdir=dist-server",
     "start": "node --env-file-if-exists=.env dist-server/index.js",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test server/grounded-recommendations.test.ts server/langgraph.test.ts server/retrieval.test.ts server/crypto.test.ts server/auth.test.ts"
+    "test": "tsx --test server/grounded-recommendations.test.ts server/langgraph.test.ts server/retrieval.test.ts server/crypto.test.ts server/auth.test.ts server/integration.test.ts"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.1",
@@ -18,6 +18,7 @@
     "@langchain/core": "^1.5.5",
     "@langchain/langgraph": "^1.8.1",
     "@types/pdfkit": "^0.17.7",
+    "@types/pg": "^8.23.1",
     "better-sqlite3": "^12.2.0",
     "cors": "^2.8.5",
     "express": "^5.1.0",
@@ -29,6 +30,7 @@
     "nodemailer": "^10.6.7",
     "pdf-parse": "^1.1.1",
     "pdfkit": "^0.21.0",
+    "pg": "^8.23.1",
     "piscina": "^5.4.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",

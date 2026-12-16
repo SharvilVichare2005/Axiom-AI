@@ -214,6 +214,7 @@ export function initializeAuthSchema(db: Database.Database): void {
     CREATE INDEX IF NOT EXISTS workspace_admin_events_idx ON workspace_admin_events(workspace_id, id DESC);
   `);
   const userColumns = db.prepare("PRAGMA table_info(users)").all() as { name: string }[];
+  if (!userColumns.some(c=>c.name==="blocked_at")) db.exec("ALTER TABLE users ADD COLUMN blocked_at TEXT");
   if (!userColumns.some((column) => column.name === "disabled_at"))
     db.exec("ALTER TABLE users ADD COLUMN disabled_at TEXT");
 }
@@ -366,7 +367,7 @@ export function findSession(
       `SELECT s.id AS sessionId, s.csrf AS csrfHash, s.expires_at AS expiresAt,
       u.id AS userId, u.workspace_id AS workspaceId, u.email, u.role, w.slug AS workspaceSlug
     FROM sessions s JOIN users u ON u.id=s.user_id JOIN workspaces w ON w.id=u.workspace_id
-    WHERE s.hash=? AND u.disabled_at IS NULL
+    WHERE s.hash=? AND u.disabled_at IS NULL AND u.blocked_at IS NULL
       AND NOT EXISTS (SELECT 1 FROM email_verifications WHERE user_id=u.id AND verified_at IS NULL)`,
     )
     .get(digest(token)) as (AuthPrincipal & { expiresAt: number }) | undefined;
@@ -511,6 +512,8 @@ export function mountAuthRoutes(
       expiresAt,
       new Date().toISOString(),
     );
+    db.prepare("INSERT INTO workspace_admin_events(workspace_id,actor_user_id,action,target,created_at) VALUES(?,?,?,?,?)")
+      .run(row.workspaceId,row.userId,"login_success",row.email,new Date().toISOString());
     return { token, body: {
       user: {
         id: row.userId,
@@ -538,7 +541,7 @@ export function mountAuthRoutes(
       const row = db.prepare(
         "UPDATE email_verifications SET verified_at=?,token_hash=NULL " +
         "WHERE token_hash=? AND verified_at IS NULL AND sent_at>? " +
-        "AND user_id IN (SELECT id FROM users WHERE disabled_at IS NULL) RETURNING user_id"
+        "AND user_id IN (SELECT id FROM users WHERE disabled_at IS NULL AND blocked_at IS NULL) RETURNING user_id"
       ).get(now, digest(value), now - verificationMinutes * 60) as { user_id: number } | undefined;
       if (!row) return;
       const user = db.prepare(
@@ -586,7 +589,13 @@ export function mountAuthRoutes(
             parsed.data.password,
             await hashPassword("invalid-login-timing-placeholder"),
           );
-      if (!row || !passwordOk)
+      const allowed=row && db.prepare("SELECT 1 FROM users WHERE id=? AND disabled_at IS NULL AND blocked_at IS NULL AND password_hash=?").get(row.userId,row.passwordHash);
+      if(row && req.path===base+"/login"){
+        const action=!allowed?"login_blocked":!passwordOk?"login_failed":parsed.data.portal===(row.role==="member"?"admin":"user")?"login_wrong_portal":"login_requested";
+        db.prepare("INSERT INTO workspace_admin_events(workspace_id,actor_user_id,action,target,created_at) VALUES(?,?,?,?,?)")
+          .run(row.workspaceId,row.userId,action,row.email,new Date().toISOString());
+      }
+      if (!row || !passwordOk || !allowed)
         return res
           .status(401)
           .json({ error: "Invalid workspace, email, or password." });
@@ -812,6 +821,8 @@ export function mountAuthRoutes(
       const members = db
         .prepare(
           `SELECT id,email,display_name AS displayName,role,created_at AS createdAt,
+             blocked_at AS blockedAt,
+             (SELECT COUNT(*) FROM sessions WHERE user_id=users.id AND expires_at>unixepoch()) AS sessions,
              EXISTS(SELECT 1 FROM email_verifications WHERE user_id=users.id AND verified_at IS NULL) AS pendingVerification
            FROM users WHERE workspace_id=? AND disabled_at IS NULL ORDER BY created_at ASC`,
         )
@@ -829,9 +840,26 @@ export function mountAuthRoutes(
            WHERE workspace_id=? ORDER BY id DESC LIMIT 20`,
         )
         .all(req.auth!.workspaceId);
-      return res.json({ members, invitations, events, canEmail: mailer.mode === "smtp" && req.auth!.workspaceSlug !== "axiom-preview" });
+      const logins=db.prepare("SELECT id,action,target,created_at AS createdAt FROM workspace_admin_events WHERE workspace_id=? AND action LIKE 'login_%' ORDER BY id DESC LIMIT 100").all(req.auth!.workspaceId);
+      return res.json({ members, invitations, events, logins, canEmail: mailer.mode === "smtp" && req.auth!.workspaceSlug !== "axiom-preview" });
     },
   );
+
+  app.post(base+"/members/:id/access",requireAuth(db),requireRole("owner","admin"),(req:AuthRequest,res)=>{
+    const a=req.auth!, id=Number(req.params.id);
+    const parsed=z.enum(["block","unblock","logout"]).safeParse(req.body?.action);
+    if(!parsed.success || !Number.isSafeInteger(id)) return res.sendStatus(400);
+    const action=parsed.data;
+    const member=db.prepare("SELECT email FROM users WHERE id=? AND workspace_id=? AND role='member' AND disabled_at IS NULL AND password_hash!='!preview'").get(id,a.workspaceId) as {email:string}|undefined;
+    if(!member || id===a.userId) return res.sendStatus(404);
+    db.transaction(()=>{
+      const now=new Date().toISOString();
+      if(action!=="logout") db.prepare("UPDATE users SET blocked_at=? WHERE id=?").run(action==="block"?now:null,id);
+      if(action!=="unblock") db.prepare("DELETE FROM sessions WHERE user_id=?").run(id);
+      db.prepare("INSERT INTO workspace_admin_events(workspace_id,actor_user_id,action,target,created_at) VALUES(?,?,?,?,?)").run(a.workspaceId,a.userId,"member_"+action,member.email,now);
+    }).immediate();
+    return res.sendStatus(204);
+  });
 
   app.delete(
     `${base}/members/:id`,

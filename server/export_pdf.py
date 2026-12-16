@@ -16,6 +16,36 @@ def format_tracked_html(text: str) -> str:
     escaped = re.sub(r'\*\*([\s\S]*?)\*\*', r'<ins>\1</ins>', escaped)
     return escaped
 
+def member_ratings(section):
+    """Read explicit ratings on risk headings or their following Severity lines."""
+    ratings = {}
+    current = None
+    for raw in section.splitlines():
+        line = raw.replace("**", "").strip()
+        heading = re.match(r"^(?:#{1,6}\s*|[-*•]\s*|\d+\.\s*)?(?:risk\s+)?R(\d+)\b", line, re.I)
+        if heading:
+            current = heading[1]
+            ratings.setdefault(current, set())
+            line = line[heading.end():]
+        elif line.startswith("#"):
+            current = None
+        if current is None:
+            continue
+        severity = re.search(r"\b(?:severity|risk level|rating)\s*[:=-]\s*(critical|high|medium|low)\b", line, re.I)
+        if heading and not severity:
+            severity = re.match(r"^[\s:|(\[–—-]*(critical|high|medium|low)(?: risk)?(?=\s*[\])|:–—-]|\s*$)", line, re.I)
+        if severity:
+            ratings[current].add(severity[1].lower())
+    return ratings
+
+
+def member_html(value):
+    safe = html.escape(value)
+    safe = re.sub(r"(?m)^#{1,6} +(.+)$", r"<b>\1</b>", safe)
+    safe = re.sub(r"(?m)^\s*[-*] +", "&bull; ", safe)
+    return re.sub(r"\*\*([^*\n]+)\*\*", r"<b>\1</b>", safe).replace("\n","<br>")
+
+
 def export_report_to_pdf(json_data_path: str, output_pdf_path: str):
     if json_data_path == "-":
         data = json.loads(sys.stdin.buffer.read())
@@ -45,14 +75,7 @@ def export_report_to_pdf(json_data_path: str, output_pdf_path: str):
 
     if member:
         # Count only explicit, distinct risk IDs. Missing ratings are not zero risk.
-        ids = {}
-        for line in (member["highlights"][2]+"\n"+member["sections"][2]).splitlines():
-            match = re.search(r"\bR(\d+)\b", line, re.I)
-            rating = re.search(r"\b(critical|high|medium|low)\b", line, re.I)
-            if match:
-                ids.setdefault(match[1], set())
-                if rating:
-                    ids[match[1]].add(rating[1].lower())
+        ids = member_ratings(member["sections"][2])
         if ids and all(len(v)==1 for v in ids.values()):
             critical_count,high_count,medium_count,low_count = [sum(k in v for v in ids.values()) for k in ("critical","high","medium","low")]
             contagion_score = min(100, critical_count*28 + high_count*14 + medium_count*6)
@@ -379,7 +402,7 @@ def export_report_to_pdf(json_data_path: str, output_pdf_path: str):
     html_parts.append(f"""
     <h2>1. Executive Diligence Summary</h2>
     <div class="summary-box">
-      {html.escape(exec_summary).replace(chr(10), '<br>')}
+      {member_html(exec_summary) if member else html.escape(exec_summary).replace(chr(10), '<br>')}
     </div>
     """)
 
@@ -388,11 +411,7 @@ def export_report_to_pdf(json_data_path: str, output_pdf_path: str):
     risk_matrix = report.get("risk_matrix", [])
 
     if member:
-        def formatted(value):
-            safe = html.escape(value)
-            safe = re.sub(r"(?m)^#{1,6} +(.+)$", r"<b>\1</b>", safe)
-            return re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", safe).replace("\n","<br>")
-        overview, clauses, risks, fixes = map(formatted, member["sections"])
+        overview, clauses, risks, fixes = map(member_html, member["sections"])
         html_parts.append(f"""
         <div class="finding-card">
           <div class="pill pill-high">Risk assessment</div>

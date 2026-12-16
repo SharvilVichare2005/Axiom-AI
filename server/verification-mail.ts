@@ -1,3 +1,4 @@
+import type { ClientMail } from "../shared/client-mail.js";
 import { watchFile } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { decryptText } from "./crypto.js";
@@ -47,6 +48,20 @@ export function renderMail(origin: URL, { workspaceSlug, portal, token, invitati
   return { subject, html, text, link: url.href };
 }
 
+export function renderReportMail(draft:ClientMail, sender:string) {
+  const escape = (s:string) => s.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");
+  const note = "The attached PDF includes the summary, full analysis and quoted source passages. Check the original documents before acting.";
+  const html = `<!doctype html><html lang="en"><meta charset="utf-8">
+<body style="background:#f3f6f2;font:16px/1.55 Arial,sans-serif;color:#133b30;padding:24px">
+<div style="max-width:480px;margin:auto;background:white;border-radius:16px;overflow:hidden">
+<div style="background:#103f33;color:#f7d89e;padding:22px 32px;font:26px Georgia,serif">Axiom AI</div>
+<div style="padding:14px 32px 30px"><h1 style="font:30px Georgia,serif">Your contract review</h1>
+<p>Shared by <strong>${escape(sender)}</strong></p>
+<p>${escape(draft.message).replace(/\r?\n/g,"<br>")}</p>
+<p style="font-size:14px;color:#496059">${note}</p></div></div></body></html>`;
+  return {subject:draft.subject,html,text:["Axiom AI", "Shared by "+sender,draft.message,note].join("\n\n")};
+}
+
 export function gmailConfig(email: string, password: string) {
   return { SMTP_HOST: "smtp.gmail.com", SMTP_PORT: "465", SMTP_FROM: email, SMTP_USER: email, SMTP_PASS: password };
 }
@@ -71,7 +86,7 @@ export async function loadMailer(dataDir: string) {
   return active;
 }
 
-export function createVerificationMailer(dataDir: string, env = process.env): VerificationMailer & { verify: () => Promise<boolean>; sendReport:(email:string,pdf:Buffer,filename:string)=>Promise<void> } {
+export function createVerificationMailer(dataDir: string, env = process.env): VerificationMailer & { verify: () => Promise<boolean>; sendReport:(draft:ClientMail,sender:string,pdf:Buffer,filename:string)=>Promise<void> } {
   const production = env.NODE_ENV === "production";
   if (production && !env.APP_URL) throw Error("Set APP_URL to the public HTTPS origin for verification links.");
   const origin = new URL(env.APP_URL || "http://127.0.0.1:5173");
@@ -98,13 +113,12 @@ export function createVerificationMailer(dataDir: string, env = process.env): Ve
     origin,
     verify: async () => transport ? transport.verify() : false,
     mode: preview ? "preview" : "smtp",
-    async sendReport(email,pdf,filename) {
+    async sendReport(draft,sender,pdf,filename) {
       if (!transport) throw Error("No sender");
       const result = await transport.sendMail({
-        from:{name:"Axiom AI",address:env.SMTP_FROM!},to:{name:"",address:email},
-        subject:"Your full Axiom AI review (PDF)",
-        text:"Your attached PDF includes the summary, full analysis from all four agents and the source excerpts. Check the full analysis and original documents before acting.",
-        html:'<div style="font-family:Arial,sans-serif;max-width:530px;margin:auto;color:#173831"><div style="background:#103f36;color:white;padding:22px;font-size:20px">Axiom AI</div><div style="padding:22px;background:#f3f8f6"><h2>Your review is ready</h2><p>Open the attached PDF for the summary, full analysis from all four agents and the source excerpts.</p><p style="color:#52665e;font-size:13px">Check the full analysis and original documents before acting.</p></div></div>',
+        from:{name:"Axiom AI",address:env.SMTP_FROM!},to:{name:"",address:draft.to},
+        replyTo:{name:"",address:sender},
+        ...renderReportMail(draft,sender),
         attachments:[{filename,content:pdf,contentType:"application/pdf"}],
       });
       if(!result.accepted.length) throw Error("Recipient rejected");

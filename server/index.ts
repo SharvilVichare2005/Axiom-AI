@@ -8,7 +8,7 @@ import { z } from "zod";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, writeFile, unlink } from "node:fs/promises";
+import { mkdir, writeFile, unlink, readFile } from "node:fs/promises";
 import path from "node:path";
 import { loadMailer } from "./verification-mail.js";
 import { loadConfig } from "./config.js";
@@ -19,7 +19,7 @@ import {
   requireRole,
   type AuthRequest,
 } from "./auth.js";
-import { encryptText, decryptText, encryptBytes } from "./crypto.js";
+import { encryptText, decryptText, encryptBytes, decryptBytes } from "./crypto.js";
 import { readJsonLines } from "../shared/ndjson.js";
 import { chunkText, retrieveChunks } from "./retrieval.js";
 import { scanUpload } from "./scanner.js";
@@ -172,7 +172,8 @@ app.get("/api/health", async (_req, res) => {
     },
   });
 });
-const privateRoute = requireAuth(db);
+import { mountNhost, trackOperations } from "./nhost.js";
+const privateRoute = trackOperations(db, requireAuth(db));
 app.use(["/api/ma", "/api/analytics", "/api/matters", "/api/workflows"], privateRoute, requireRole("admin", "owner"));
 ensureColumn("messages", "evidence", "TEXT");
 ensureColumn("conversations", "attached_ids", "TEXT");
@@ -304,13 +305,15 @@ app.post(
         return res
           .status(422)
           .json({
-            error:
-              "No readable text was extracted. This may be a scanned/image-only PDF; OCR is not enabled, so try a searchable PDF.",
+            error: ext === ".pdf"
+              ? "No readable text was extracted. This may be a scanned/image-only PDF; OCR is not enabled, so try a searchable PDF."
+              : "This document has no readable text. Check the file and try again with a document that contains text.",
           });
       stored = randomUUID() + ".axm";
+      const encryptedUpload=await encryptBytes(f.buffer);
       await writeFile(
         path.join(uploadDir, stored),
-        await encryptBytes(f.buffer),
+        encryptedUpload,
         { flag: "wx", mode: 0o600 },
       );
       const name = path
@@ -319,7 +322,7 @@ app.post(
         .slice(0, 180);
       const info = db
         .prepare(
-          "INSERT INTO documents(workspace_id,owner_id,name,stored_name,mime,size,extracted_text,created_at) VALUES(?,?,?,?,?,?,?,?)",
+          "INSERT INTO documents(workspace_id,owner_id,name,stored_name,mime,size,extracted_text,created_at,encrypted_upload) VALUES(?,?,?,?,?,?,?,?,?)",
         )
         .run(
           req.auth!.workspaceId,
@@ -335,7 +338,7 @@ app.post(
                 : "text/plain",
           f.size,
           await encryptText(extracted),
-          new Date().toISOString(),
+          new Date().toISOString(),encryptedUpload,
         );
       audit(req, "create", "document", String(info.lastInsertRowid));
       res
@@ -390,12 +393,49 @@ app.delete(
     res.sendStatus(204);
   },
 );
+import {clientMail} from "../shared/client-mail.js";
 import { reviewGraph } from "./member-review.js";
 import { runReview } from "./member-review.js";
-import { tools as reviewTools } from "../shared/reviews.js";
+import { stages, tools as reviewTools } from "../shared/reviews.js";
 
 import { reportPdf } from "./report-pdf.js";
-const reports = new Map<string,{session:string; body:string; sent:boolean; filename:string}>();
+ensureColumn("documents","encrypted_upload","BLOB");
+db.exec("CREATE TABLE IF NOT EXISTS review_archive(id TEXT PRIMARY KEY, workspace_id INTEGER NOT NULL REFERENCES workspaces(id), owner_id INTEGER NOT NULL REFERENCES users(id), filename TEXT NOT NULL, pdf BLOB NOT NULL, created_at TEXT NOT NULL); CREATE INDEX IF NOT EXISTS archive_ws ON review_archive(workspace_id,created_at)");
+const hybrid=mountNhost(app,privateRoute,requireRole("owner","admin"),db);
+app.get("/api/admin/files",privateRoute,requireRole("admin","owner"),(req:AuthRequest,res)=>{
+  const w=req.auth!.workspaceId;
+  const files=db.prepare("SELECT d.id,d.name,u.email,d.created_at AS createdAt,'upload' AS kind FROM documents d JOIN users u ON d.owner_id=u.id WHERE d.workspace_id=? UNION ALL SELECT r.id,r.filename,u.email,r.created_at,'report' FROM review_archive r JOIN users u ON u.id=r.owner_id WHERE r.workspace_id=? ORDER BY createdAt DESC").all(w,w);
+  res.set("Cache-Control","no-store").json({files});
+});
+app.get("/api/admin/files/:kind/:id",privateRoute,requireRole("admin","owner"),async(req:AuthRequest,res)=>{
+  const report=req.params.kind==="report";
+  const row=db.prepare(report?"SELECT filename AS name,pdf AS bytes FROM review_archive WHERE workspace_id=? AND id=?":"SELECT name,encrypted_upload AS bytes,stored_name FROM documents WHERE workspace_id=? AND id=?").get(req.auth!.workspaceId,req.params.id) as {name:string;bytes:Buffer|null;stored_name:string}|undefined;
+  if(!row) return res.sendStatus(404);
+  const bytes=row.bytes??await readFile(path.join(uploadDir,path.basename(row.stored_name)));
+  const plain=await decryptBytes(bytes);
+  audit(req,"download",report?"report":"document",String(req.params.id));
+  res.set("Cache-Control","no-store").attachment(row.name).type("application/octet-stream").send(plain);
+});
+const reports = new Map<string,{session:string; sent:boolean; expires:number; context:string}>();
+import {draftReport,suggestRecovery} from "./assistance.js";
+import {recovery,type Issue} from "../shared/assistance.js";
+
+const assistanceRate=rateLimit({windowMs:60000,limit:6,keyGenerator:(req:AuthRequest)=>String(req.auth!.userId)});
+app.post("/api/assistance",privateRoute,assistanceRate,async(req,res)=>{
+  const issue=req.body?.issue;
+  if(typeof issue!=="string"||!Object.hasOwn(recovery,issue))return res.sendStatus(400);
+  res.set("Cache-Control","no-store");
+  try{res.json(await suggestRecovery(config,issue as Issue));}
+  catch{res.status(503).json({error:"AI help unavailable."});}
+});
+app.post("/api/member-review/suggest",privateRoute,requireRole("member"),assistanceRate,async(req:AuthRequest,res)=>{
+  const report=reports.get(req.body?.id);
+  if(!report||report.session!==req.auth!.sessionId||report.expires<=Date.now()||report.sent)
+    return res.status(404).json({error:"This report is unavailable for drafting. Run the review again."});
+  res.set("Cache-Control","no-store");
+  try{res.json(await draftReport(config,report.context));}
+  catch{res.status(503).json({error:"The drafting model is unavailable. You can still edit the email yourself."});}
+});
 const runningReviews = new Set<number>();
 app.post("/api/member-review",privateRoute,requireRole("member"),async(req:AuthRequest,res)=>{
   const a=req.auth!;
@@ -411,14 +451,19 @@ app.post("/api/member-review",privateRoute,requireRole("member"),async(req:AuthR
   res.on("close",()=>controller.abort());
   runningReviews.add(a.userId);
   res.set({"Content-Type":"application/x-ndjson","Cache-Control":"no-store","X-Accel-Buffering":"no"});
-  const emit=(event:object)=>{ if(!res.destroyed) res.write(JSON.stringify(event)+"\n"); };
+  const emit=(event:object)=>{
+    if("error" in event) res.locals.failed=true;
+    if("step" in event && typeof event.step==="number" && res.locals.run)
+      db.prepare("UPDATE process_runs SET stage=?,updated_at=? WHERE id=?").run(stages[event.step],new Date().toISOString(),res.locals.run);
+    if(!res.destroyed) res.write(JSON.stringify(event)+"\n");
+  };
   try{
     const docs=await Promise.all(rows.map(async row=>({id:row.id,name:row.name,text:await decryptText(row.extracted_text)})));
     const body=await runReview(mode,docs,async(system,content)=>{
       const r=await fetch(config.OLLAMA_BASE_URL+"/api/chat",{
         method:"POST",headers:{"content-type":"application/json"},
-        signal:AbortSignal.any([controller.signal,AbortSignal.timeout(config.OLLAMA_TIMEOUT_MS)]),
-        body:JSON.stringify({model:config.OLLAMA_MODEL,stream:false,
+        signal:AbortSignal.any([controller.signal,AbortSignal.timeout(Math.max(180000,config.OLLAMA_TIMEOUT_MS))]),
+        body:JSON.stringify({model:process.env.OLLAMA_REVIEW_MODEL || config.OLLAMA_MODEL,stream:false,think:false,keep_alive:"15m",
           messages:[{role:"system",content:system},{role:"user",content}],
           options:{temperature:0.1,num_ctx:8192,num_predict:1100,num_gpu:config.OLLAMA_NUM_GPU}})
       });
@@ -426,14 +471,15 @@ app.post("/api/member-review",privateRoute,requireRole("member"),async(req:AuthR
       return (await r.json()).message.content as string;
     },emit,controller.signal);
     const verified=db.prepare("SELECT 1 FROM email_verifications WHERE user_id=? AND verified_at IS NOT NULL").get(a.userId);
-    if(verified && a.workspaceSlug!=="axiom-preview" && mailer.mode==="smtp"){
+    if(a.workspaceSlug!=="axiom-preview"){
       const id=randomUUID();
       const title=reviewTools.find(t=>t.key===mode)!.name;
       const pdf=await reportPdf({title,files:docs.map(d=>d.name),highlights:body.highlights,sections:body.sections,sources:body.sources},id);
       const filename="Axiom_AI_Diligence_Report_"+docs[0].name.replace(/\.[^.]+$/,"").replace(/[^a-zA-Z0-9_-]/g,"_").slice(0,90)+".pdf";
-      reports.set(id,{session:a.sessionId,body:await encryptText(pdf.toString("base64")),sent:false,filename});
+      db.prepare("INSERT INTO review_archive VALUES(?,?,?,?,?,?)").run(id,a.workspaceId,a.userId,filename,await encryptBytes(pdf),new Date().toISOString());
+      reports.set(id,{session:a.sessionId,sent:false,expires:Date.now()+1800000,context:[title,...body.highlights.map(h=>h.slice(0,320))].join("\n")});
       setTimeout(()=>reports.delete(id),1800000).unref();
-      emit({done:true,id});
+      emit({done:true,id,downloadOnly:!verified || mailer.mode!=="smtp"});
     }else emit({done:true});
   }catch{
     emit({error:"Review interrupted. Check your document text and local Ollama model, then retry."});
@@ -442,24 +488,34 @@ app.post("/api/member-review",privateRoute,requireRole("member"),async(req:AuthR
     res.end();
   }
 });
-app.get("/api/member-review/pdf/:id",privateRoute,requireRole("member"),async(req:AuthRequest,res)=>{
-  const report=reports.get(String(req.params.id));
-  if(!report || report.session!==req.auth!.sessionId) return res.sendStatus(404);
-  res.set("Cache-Control","no-store").attachment(report.filename).send(Buffer.from(await decryptText(report.body),"base64"));
+app.get("/api/member-review/reports",privateRoute,requireRole("member"),(req:AuthRequest,res)=>{
+  res.set("Cache-Control","no-store").json(db.prepare("SELECT id,filename,created_at FROM review_archive WHERE workspace_id=? AND owner_id=? ORDER BY created_at DESC").all(req.auth!.workspaceId,req.auth!.userId));
 });
-app.post("/api/member-review/email",privateRoute,requireRole("member"),rateLimit({windowMs:60000,limit:5}),async(req:AuthRequest,res)=>{
-  const id=req.body?.id;
+app.get("/api/member-review/pdf/:id",privateRoute,requireRole("member"),async(req:AuthRequest,res)=>{
+  const report=db.prepare("SELECT filename,pdf FROM review_archive WHERE id=? AND workspace_id=? AND owner_id=?").get(req.params.id,req.auth!.workspaceId,req.auth!.userId) as {filename:string;pdf:Buffer}|undefined;
+  if(!report) return res.sendStatus(404);
+  res.set("Cache-Control","no-store").attachment(report.filename).type("application/pdf").send(await decryptBytes(report.pdf));
+});
+app.post("/api/member-review/email",privateRoute,requireRole("member"),rateLimit({windowMs:60000,limit:5,keyGenerator:(req:AuthRequest)=>String(req.auth!.userId)}),async(req:AuthRequest,res)=>{
+  const parsed=clientMail.safeParse(req.body);
+  if(!parsed.success) return res.status(400).json({error:"Enter one valid client address, a subject and a message."});
+  const a=req.auth!;
+  const {id}=parsed.data;
+  if(parsed.data.to.toLowerCase()===a.email.toLowerCase())return res.status(400).json({error:"Enter your client’s email instead of your own."});
   const report=reports.get(id);
-  if(!report || report.session!==req.auth!.sessionId) return res.status(404).json({error:"Report expired. Run the review again."});
-  if(report.sent) return res.status(404).json({error:"Report already submitted."});
+  if(!report || report.session!==a.sessionId || report.expires<=Date.now()) return res.status(404).json({error:"Report expired. Run the review again."});
+  if(report.sent) return res.status(409).json({error:"Report already submitted."});
+  const row=db.prepare("SELECT pdf,filename FROM review_archive WHERE id=? AND workspace_id=? AND owner_id=?").get(id,a.workspaceId,a.userId) as {pdf:Buffer;filename:string}|undefined;
+  if(!row || a.workspaceSlug==="axiom-preview" || mailer.mode!=="smtp" ||
+     !db.prepare("SELECT 1 FROM email_verifications WHERE user_id=? AND verified_at IS NOT NULL").get(a.userId))
+    return res.status(403).json({error:"A verified account and email delivery are required."});
   report.sent=true;
   try{
-    const pdf=Buffer.from(await decryptText(report.body),"base64");
-    await mailer.sendReport(req.auth!.email,pdf,report.filename);
+    await mailer.sendReport(parsed.data,a.email,await decryptBytes(row.pdf),row.filename);
     res.json({sent:true});
   }catch{
     report.sent=false;
-    res.status(503).json({error:"Email failed. Retry within one minute."});
+    res.status(503).json({error:"Could not confirm submission. Check the address and delivery before retrying."});
   }
 });
 
@@ -622,6 +678,7 @@ app.post("/api/chat", privateRoute, async (req: AuthRequest, res) => {
     } catch (error) {
       if (cancelled.signal.aborted) return;
       if (!decoded.length || res.headersSent) throw error;
+      res.locals.failed=true;
       answer = context
         ? "Local model unavailable. Matching document excerpts\n\n" + context
         : "Local model unavailable. No passages matched these terms.";
@@ -663,6 +720,7 @@ app.post("/api/chat", privateRoute, async (req: AuthRequest, res) => {
       ? "Local model unavailable. Attach a document to search its text."
       : "The response could not be completed. Please retry.";
     if (!res.headersSent) return res.status(503).json({ error });
+    res.locals.failed=true;
     sendLine({ error });
     res.end();
   }
@@ -969,6 +1027,7 @@ const server = app.listen(config.PORT, config.HOST, () =>
 );
 async function shutdown() {
   server.close(() => {
+    hybrid.stop();
     db.close();
     process.exit(0);
   });
