@@ -1,0 +1,86 @@
+.page-content.user-home { padding-top: 26px; color: var(--ink); }
+.user-home button { display: inline-flex; align-items: center; gap: 7px; font: 600 13px var(--sans); background: none; border: 0; padding: 0; color: var(--pine); }
+.user-home button:focus-visible { outline: 2px solid #bc873a; outline-offset: 2px; }
+.user-home button svg { flex-shrink: 0; }
+.home-banner {
+  padding: 29px clamp(24px,3vw,42px);
+  border-radius: 20px;
+  background: linear-gradient(90deg,#092e26 0%,#103e32 36%,#0b3228e6 51%,#0a2f2530 78%,transparent),
+    #0a2f25 url("../justice.jpg") right 43% / 50% auto no-repeat;
+  color: #fffdf6;
+  box-shadow: 0 5px 16px #0d37270c;
+}
+.home-banner.dragging { outline: 3px dashed #ecc683; outline-offset: -8px; }
+.home-banner h2 { margin: 0; font: 500 clamp(32px,3.4vw,50px)/1.16 var(--display); letter-spacing: -.035em; }
+.home-banner em { color: #f2d6a6; }
+.home-banner p { margin: 9px 0 21px; color: #e0ece6; font: 400 15px/1.5 var(--sans); max-width: min(51%, 54ch); }
+.home-upload { display: flex; align-items: center; gap: 15px; }
+.home-upload button { background: #f6d9a8; color: #15362d; font-size: 14px; padding: 13px 19px; border-radius: 10px; }
+.home-upload button:hover { background: #ffe7bd; }
+.home-upload span, .home-banner small { color: #d3e3da; font-size: 13px; }
+.home-banner small { display: block; margin-top: 10px; font-size: 12px; }
+.home-grid { display: grid; grid-template-columns: minmax(0, 1fr) clamp(256px,23vw,320px); gap: 22px; margin-top: 23px; align-items: start; }
+.home-panel { border: 1px solid var(--line); border-radius: 16px; background: white; box-shadow: 0 3px 10px #17351f04; min-width: 0; }
+.home-panel header { display: flex; align-items: center; justify-content: space-between; padding: 21px 21px 16px; }
+.home-panel h3 { margin: 0; font: 650 18px/1.3 var(--sans); letter-spacing: -.035em; }
+.home-link:hover, .home-more:hover { text-decoration: underline; }
+.home-search { margin: 0 20px 14px; display: flex; align-items: center; gap: 10px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px; color: #617669; background: #fbfcfa; }
+.home-search:focus-within { border-color: #328564; }
+.home-search input { background: none; border: 0; width: 100%; font-size: 14px; height: 41px; min-width: 0; outline: none; }
+.home-files .home-clear { margin: 0 20px 12px; padding: 6px 10px; border-radius: 7px; background: #e3f2eb; }
+.home-row { display: flex; align-items: center; padding: 0 19px; gap: 14px; border-top: 1px solid #edf0ed; }
+.home-row:hover { background: #fafcf9; }
+.home-row:last-child { border-radius: 0 0 16px 16px; }
+.home-row .home-doc { flex: 1; min-width: 0; text-align: left; padding: 15px 0; gap: 10px; color: #233c34; }
+.home-file-icon { display: grid; place-items: center; flex: none; width: 36px; height: 40px; border-radius: 9px; background: #edf4ef; color: #26684f; }
+.home-name { flex: 1; min-width: 0; }
+.home-name strong,.home-matters span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; font-weight: 600; }
+.home-name small { display: block; margin-top: 4px; color: var(--muted); font: 400 12px var(--sans); }
+.home-badge { font-size: 11px; font-weight: 600; background: #f0f2f4; color: #536270; padding: 5px 9px; border-radius: 20px; }
+.home-badge.stage-0 { background: #fff1d9; color: #91520c; }
+.home-badge.stage-2 { background: #e3f4eb; color: #136145; }
+.home-row .home-ask { border: 1px solid var(--line); padding: 8px 10px; border-radius: 8px; }
+.home-ask:hover, .home-filters button:hover, .home-filters button[aria-pressed=true] { background: #eaf4ee; }
+.home-empty { display: grid; justify-items: center; padding: 48px 14px; color: var(--muted); gap: 13px; }
+.home-files .home-more { width: 100%; justify-content: center; padding: 15px; border-top: 1px solid var(--line); }
+.home-insights { display: grid; gap: 17px; min-width: 0; }
+.home-progress .home-ring { display: grid; margin: 5px auto 16px; width: 140px; height: 140px; border-radius: 50%; padding: 13px; }
+.home-ring span { width: 100%; height: 100%; background: white; border-radius: 50%; display: grid; align-content: center; color: var(--muted); font-size: 12px; font-weight: 500; }
+.home-ring b { color: var(--ink); font: 600 34px/1.2 var(--sans); letter-spacing: -.04em; }
+.home-filters { display: grid; padding: 0 12px 13px; }
+.home-filters button { color: #445c51; font-size: 14px; font-weight: 500; padding: 10px; border-radius: 8px; gap: 10px; }
+.home-filters i { width: 9px; height: 9px; border-radius: 50%; }
+.home-filters b,.home-matters b { margin-left: auto; color: var(--ink); }
+.home-matters button { width: 100%; padding: 19px; font-size: 15px; gap: 11px; }
+.home-matters button + button { border-top: 1px solid var(--line); justify-content: space-between; padding-block: 12px; }
+.home-matters span { font-weight: 400; }
+@media(max-width:1120px) {
+  .home-grid { grid-template-columns: minmax(0,1fr); gap: 14px; margin-top: 14px; }
+  .home-insights { display: contents; }
+  .home-progress { order: -1; }
+  .home-progress header,.home-progress .home-ring { display: none; }
+  .home-filters { padding: 6px; grid-template-columns: repeat(3,1fr); gap: 3px; }
+  .home-banner { background-size: cover, 60% auto; }
+}
+@media(max-width:660px) {
+  .page-content.user-home { padding: 15px 12px 36px; }
+  .home-banner { padding: 22px 18px; background-image: linear-gradient(90deg,#092e26 2%,#0c362df5 36%,#092e26b3 62%,#092e2622),url("../justice.jpg"); background-size: cover, auto 125%; background-position: center, right 40%; }
+  .home-banner h2 { font-size: 28px; max-width: 72%; }
+  .home-banner p { font-size: 13px; max-width: 65%; margin-bottom: 14px; }
+  .home-upload span, .home-doc > svg { display: none; }
+  .home-filters button { display: grid; justify-items: center; font-size: 11px; padding: 6px 0; gap: 3px; }
+  .home-filters i { display: none; }
+  .home-filters b { margin: 0; font-size: 19px; grid-row: 1; }
+  .home-row { padding-inline: 12px; gap: 8px; }
+  .home-row .home-doc { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 6px 9px; }
+  .home-file-icon { grid-row: 1/3; align-self: start; width: 30px; }
+  .home-badge { grid-column: 2; justify-self: start; padding: 3px 7px; }
+  .home-panel header { padding: 16px 13px 12px; }
+  .home-search { margin-inline: 12px; }
+  .home-search input { font-size: 16px; }
+}
+
+@media (max-width: 385px) {
+  .main-area:has(.user-home) .ai-indicator { display: none; }
+  .home-banner p { max-width: 76%; }
+}

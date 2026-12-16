@@ -1,0 +1,219 @@
+ASSET PURCHASE AGREEMENT
+
+Acquisition of Substantially All Assets of FreshBake Bakeries Private Limited
+
+BUYER: Meridian Foods Group Private Limited
+
+SELLER: FreshBake Bakeries Private Limited
+
+GUARANTOR: Mr. Samuel Okafor (Promoter)
+
+Dated: October 5, 2026
+
+STRICTLY CONFIDENTIAL
+
+RECITALS
+
+WHEREAS, the Seller desires to sell, transfer, and assign to the Buyer, and the Buyer desires to purchase and acquire from the Seller, substantially all of the assets of the Seller's bakery and food production business (the 'Business'), subject to the terms and conditions of this Asset Purchase Agreement.
+
+This Agreement has been reviewed and negotiated by legal counsel for both parties. All material terms have been mutually agreed. There are no side letters or undisclosed agreements between the parties.
+
+ARTICLE 1: DEFINITIONS
+
+1.1  Defined Terms
+
+"Acquired Assets" means all assets of the Business listed in Schedule 1.
+"Assumed Liabilities" means only those liabilities listed in Schedule 2, and no others.
+"Business Day" means any day other than Saturday, Sunday, or a public holiday in New Delhi.
+"Closing" means the transfer of the Acquired Assets against payment of the Purchase Price.
+"Closing Date" means forty-five (45) Business Days after the date of this Agreement, or such other date as mutually agreed in writing.
+"Excluded Assets" means cash, accounts receivable older than 90 days, personal assets of the Promoter, and any asset not specifically listed in Schedule 1.
+"Excluded Liabilities" means all liabilities of the Seller not listed in Schedule 2, including all pre-Closing tax liabilities, litigation liabilities, and environmental liabilities.
+
+ARTICLE 2: PURCHASE AND SALE OF ASSETS
+
+2.1  Sale of Acquired Assets
+
+On the terms and subject to the conditions of this Agreement, at the Closing, the Seller shall sell, assign, transfer, and deliver to the Buyer, free and clear of all liens and encumbrances (except those listed in Schedule 3), all right, title, and interest in and to the Acquired Assets.
+
+2.2  Assumed Liabilities
+
+At the Closing, the Buyer shall assume only those liabilities of the Seller that are expressly listed in Schedule 2 ('Assumed Liabilities'). The Buyer shall not assume, and shall have no liability for, any Excluded Liabilities, including:
+  (a) any liability in respect of taxes attributable to periods ending on or before the Closing Date;
+  (b) any liability arising from any product liability claim relating to products manufactured before Closing;
+  (c) any contingent liability not disclosed in writing to the Buyer prior to the date hereof;
+  (d) any liability under pending or threatened litigation, whether or not disclosed.
+
+2.3  Purchase Price
+
+The aggregate purchase price for the Acquired Assets is INR 12,50,00,000 (Rupees Twelve Crores Fifty Lakhs), payable in full on the Closing Date by wire transfer of immediately available funds (the 'Purchase Price'). There is no earnout, deferred consideration, or contingent payment component.
+
+2.4  Purchase Price Adjustment
+
+The Purchase Price shall be subject to a working capital adjustment on the following transparent basis:
+  (a) A target Net Working Capital of INR 1,20,00,000 has been agreed by the parties.
+  (b) If the actual Net Working Capital as of the Closing Date is greater than the target, the Purchase Price shall be increased on a rupee-for-rupee basis.
+  (c) If the actual Net Working Capital is less than the target, the Purchase Price shall be decreased accordingly.
+  (d) The working capital calculation methodology is set out in Schedule 5 and was agreed prior to signing.
+
+ARTICLE 3: CONDITIONS PRECEDENT
+
+3.1  Conditions to Buyer's Obligations
+
+The Buyer's obligation to close is subject to:
+  (a) All Seller Representations and Warranties being true and correct as of the Closing Date;
+  (b) The Seller having performed all material covenants;
+  (c) No Material Adverse Effect having occurred;
+  (d) All required third-party consents having been obtained (listed exhaustively in Schedule 4);
+  (e) No governmental authority having issued an injunction prohibiting the transaction;
+  (f) Title to all Acquired Assets being transferred free and clear of all encumbrances.
+
+3.2  Conditions to Seller's Obligations
+
+The Seller's obligation to close is subject to:
+  (a) All Buyer Representations and Warranties being true and correct in all material respects;
+  (b) The Buyer having performed all material covenants;
+  (c) The Buyer having delivered the full Purchase Price.
+
+ARTICLE 4: REPRESENTATIONS AND WARRANTIES OF THE SELLER
+
+4.1  Seller's Warranties
+
+The Seller and the Guarantor, jointly and severally, represent and warrant to the Buyer that the statements in Schedule 6 are true and accurate as of the date of this Agreement and as of the Closing Date. The Seller's Warranties cover: corporate status, financial statements (audited by Deloitte India), title to assets, material contracts, employee matters, intellectual property, environmental compliance, and litigation. There are no material qualifications or disclosure carve-outs other than those explicitly set out in the Disclosure Letter delivered simultaneously with this Agreement.
+
+4.2  Warranty Claim Limitations
+
+Claims for breach of Seller Warranties ('Warranty Claims') are subject to the following fair limitations:
+  (a) De minimis: No individual Warranty Claim shall be brought unless it exceeds INR 5,00,000;
+  (b) Basket (deductible): No Warranty Claim shall be brought unless the aggregate of all valid claims exceeds INR 50,00,000, at which point the Buyer may recover all losses including the basket amount;
+  (c) Cap: The aggregate liability for Warranty Claims is capped at 100% of the Purchase Price (INR 12,50,00,000), except for fraud or wilful misrepresentation which is uncapped;
+  (d) Time limit: General Warranty Claims must be notified within 24 months of Closing; Tax Warranty Claims within 7 years of Closing;
+  (e) The cap shall not apply to: fundamental warranties (title, capacity), tax warranties, or fraud-related claims.
+
+ARTICLE 5: COVENANTS
+
+5.1  Conduct Prior to Closing
+
+From the date of this Agreement through the Closing Date, the Seller shall:
+  (a) Operate the Business in the ordinary course consistent with past practice;
+  (b) Preserve existing customer, supplier, and employee relationships;
+  (c) Not dispose of any Acquired Asset other than inventory sold in the ordinary course;
+  (d) Promptly notify the Buyer of any Material Adverse Effect or breach of a representation.
+
+5.2  Non-Compete
+
+For a period of three (3) years from the Closing Date, the Seller and the Guarantor shall not, directly or indirectly, engage in the manufacture, distribution, or sale of baked goods or bakery products within the states of Delhi, Haryana, Uttar Pradesh, and Punjab.
+
+This restriction applies to the Guarantor in his individual capacity, as a director, employee, consultant, partner, or shareholder (of more than 5%) in any competing enterprise. The parties agree this restriction is reasonable in scope, geography, and duration.
+
+5.3  Employee Matters
+
+The Buyer shall offer employment to all listed employees in Schedule 7 on terms no less favorable than their current terms. The Seller shall be responsible for all employee liabilities accrued up to and including the Closing Date, including unpaid wages, PF/ESI arrears, and gratuity.
+
+5.4  Tax Covenant
+
+The Seller shall be solely liable for all taxes relating to the Business for periods ending on or before the Closing Date. The Seller shall indemnify the Buyer on a pound-for-pound basis (without cap) for any pre-Closing tax liability assessed on the Buyer after the Closing Date.
+
+ARTICLE 6: INDEMNIFICATION
+
+6.1  Seller Indemnification
+
+Subject to Article 4.2, the Seller shall indemnify and hold harmless the Buyer from all losses arising from:
+  (a) any breach of Seller's Representations and Warranties;
+  (b) any Excluded Liability;
+  (c) the operation of the Business prior to the Closing Date;
+  (d) any pre-Closing environmental liability.
+
+6.2  Buyer Indemnification
+
+The Buyer shall indemnify and hold harmless the Seller from all losses arising from:
+  (a) any breach of Buyer's Representations and Warranties;
+  (b) any Assumed Liability;
+  (c) the operation of the Business on or after the Closing Date.
+
+The Buyer's aggregate indemnification liability is capped at 50% of the Purchase Price (INR 6,25,00,000), except in cases of fraud.
+
+ARTICLE 7: MATERIAL ADVERSE EFFECT
+
+7.1  Definition
+
+A 'Material Adverse Effect' means any change, effect, or circumstance that is materially adverse to the financial condition, assets, or results of operations of the Business, taken as a whole.
+
+7.2  MAC Exclusions (Balanced)
+
+The following shall not constitute a Material Adverse Effect:
+  (a) general economic or financial market conditions not disproportionately affecting the Business;
+  (b) changes in applicable laws or regulations of general applicability;
+  (c) natural disasters or force majeure events.
+
+For clarity: loss of a key customer representing more than 15% of revenue, material regulatory action specific to the Company, or discovery of undisclosed liabilities shall each constitute a Material Adverse Effect regardless of the above exclusions.
+
+ARTICLE 8: TERMINATION
+
+8.1  Termination Rights
+
+This Agreement may be terminated prior to Closing by:
+  (a) mutual written consent;
+  (b) either party, if Closing has not occurred within 90 days of the date hereof through no fault of the terminating party;
+  (c) the Buyer, if there is a material uncured breach of Seller's obligations after 15 days' notice;
+  (d) the Seller, if there is a material uncured breach of Buyer's obligations after 15 days' notice.
+
+8.2  Effect of Termination
+
+If this Agreement is terminated:
+  (a) Both parties shall bear their own costs and expenses;
+  (b) Termination shall not relieve any party from liability for fraud or wilful breach;
+  (c) There is no break fee or termination fee payable by either party under this Agreement.
+The parties shall have all remedies available at law and in equity for any breach.
+
+ARTICLE 9: GOVERNING LAW AND MISCELLANEOUS
+
+9.1  Governing Law
+
+This Agreement is governed by the laws of India.
+
+9.2  Dispute Resolution
+
+Disputes shall be resolved by arbitration under the Arbitration and Conciliation Act, 1996, before a sole arbitrator mutually appointed by the parties. Seat: New Delhi. Language: English.
+
+9.3  Entire Agreement
+
+This Agreement, together with the Schedules and the Disclosure Letter, constitutes the entire agreement between the parties with respect to the subject matter hereof. There are no side letters, oral agreements, or undisclosed arrangements between the parties.
+
+9.4  Amendments
+
+No amendment to this Agreement shall be valid unless made in writing and signed by duly authorized representatives of all parties.
+
+SIGNATURE PAGE
+
+IN WITNESS WHEREOF, the parties have executed this Asset Purchase Agreement as of the date first written above.
+
+MERIDIAN FOODS GROUP PRIVATE LIMITED
+
+By: ___________________________
+
+Name: _________________________
+
+Title: __________________________
+
+Date: ___________________________
+
+FRESHBAKE BAKERIES PRIVATE LIMITED
+
+By: ___________________________
+
+Name: _________________________
+
+Title: __________________________
+
+Date: ___________________________
+
+MR. SAMUEL OKAFOR
+
+By: ___________________________
+
+Name: _________________________
+
+Title: __________________________
+
+Date: ___________________________

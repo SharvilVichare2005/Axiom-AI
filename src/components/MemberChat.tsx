@@ -1,0 +1,237 @@
+import { useEffect, useRef, useState } from "react";
+import { Building2, HardHat, ScanText, Mail, ArrowUp, Check, FileText, Files, GitCompareArrows, LoaderCircle, LogOut, Menu, MessageSquare, Paperclip, Plus, Search, ShieldAlert, Sparkles, Square, Trash2, X } from "lucide-react";
+import { Wordmark } from "./PortalAccess";
+import "./MemberChat.css";
+import { ReportStage } from "./ReportStage";
+
+import { tools, stages, type Mode } from "../../shared/reviews";
+import { readJsonLines } from "../../shared/ndjson";
+
+type Props = {
+  api:(path:string,init?:RequestInit)=>Promise<Response>;
+  email: string; demo: boolean; busy: boolean; uploading: boolean; loading: boolean; failed: boolean;
+  docs: { id:number; name:string }[]; selected: number[]; select: (ids:number[]) => void;
+  history: { id:string; title:string }[]; active:string;
+  messages: { role:string; content:string; sources?: { label:string; excerpt?:string }[] }[];
+  query: string; setQuery: (value:string)=>void; toast:string; ready?:boolean;
+  upload:(file:File,onReviewUpload?:(id:number)=>void)=>void; remove:(id:number)=>void; open:(id:string)=>void;
+  reset:()=>void; retry:()=>void; logout:()=>void; send:(riskCheck:boolean, review?:string)=>void; stop:()=>void;
+};
+
+const icons=[ScanText,Building2,HardHat,GitCompareArrows];
+function Blueprint({index}:{index:number}) {
+  return <svg viewBox="0 0 200 72" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.2">
+    {index===0 ? <>
+      {[[15,36],[58,13],[101,25],[144,44]].map(([x,y])=><g key={x} transform={"translate("+x+" "+y+")"}>
+        <path d="M0 72V0L24 -10 43 0V72M24 -10V72"/>
+        {Array.from({length:8},(_,i)=><path key={i} transform={"translate(0 "+i*8+")"} d="M0 7L24 -3 43 7"/>)}
+      </g>)}
+    </> : index===1 ? <>
+      <path d="M54 72V20L66 2 78 20V72M54 20L78 38 54 56 78 72M78 20L54 38 78 56 54 72M14 20H180L164 13H14ZM14 13L66 2 164 13M143 20V44M137 44H149V50H137ZM143 50L117 62H169L143 50M110 62H176V68H110Z"/>
+      {Array.from({length:10},(_,i)=><path key={i} transform={"translate("+i*14+" 0)"} d="M15 20l7 -7 7 7"/>)}
+    </> : Array.from({length:13},(_,i)=><path key={i} d={"M4 "+(12+i*4)+" C94 "+(12+i*4)+" 106 "+(60-i*4)+" 196 "+(60-i*4)}/>)}
+  </svg>;
+}
+
+const actions = [
+  [FileText,"Summarize","Summarize the attached document. Identify the parties, purpose, obligations and key dates. Cite the relevant passages."],
+  [ShieldAlert,"Find risks","Check the attached terms for liability, penalties, termination, assignment and payment risks. Cite each concern and suggest questions to ask."],
+  [GitCompareArrows,"Compare files","Compare the attached documents on fees, obligations, deadlines, liability and termination. Show differences with citations from each file."],
+] as const;
+
+function Orb() {
+  return <svg className="mc-orb" width="104" height="104" viewBox="-52 -52 104 104" aria-hidden="true">
+    <defs><linearGradient id="silk" x1="0" y1="0" x2="1" y2="0.85">
+      <stop stopColor="#b18842"/><stop offset=".34" stopColor="#3bbca4"/><stop offset=".68" stopColor="#076752"/><stop offset="1" stopColor="#0e3833"/>
+    </linearGradient></defs>
+    {Array.from({length:56},(_,i)=><ellipse key={i} rx={28+5*Math.cos(i*Math.PI/14)} ry="43" cx="3" transform={"rotate("+i*360/56+")"} fill="none" stroke="url(#silk)" strokeWidth=".82" opacity=".72"/>)}
+    <path fill="#14624e" d="M0 -16Q2 -2 15 0Q2 2 0 16Q-2 2 -15 0Q-2 -2 0 -16"/>
+  </svg>;
+}
+
+export default function MemberChat(chat: Props) {
+  const [menu, setMenu] = useState(false);
+  const [search, setSearch] = useState("");
+  const [minimum, setMinimum] = useState(0);
+  const [mode,setMode]=useState<Mode>();
+  const review=tools.find(t=>t.key===mode);
+  const [files,setFiles]=useState<Partial<Record<Mode,number[]>>>({});
+  const selected=mode?(files[mode]||[]).filter(id=>chat.docs.some(d=>d.id===id)):chat.selected;
+  const select=(ids:number[])=>{ if(mode) setFiles(old=>({...old,[mode]:ids})); else chat.select(ids); };
+  const p={...chat,selected,select};
+  const [working,setWorking]=useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const file = useRef<HTMLInputElement>(null);
+  const thread = useRef<HTMLDivElement>(null);
+  const locked = working || p.busy || p.loading || p.uploading;
+  const matches = p.docs.filter(d=>d.name.toLowerCase().includes(search.toLowerCase()));
+  const chatting = p.messages.length > 0;
+  useEffect(()=>{
+    const el=thread.current;
+    if (el) el.scrollTop=el.scrollHeight;
+  },[p.messages]);
+  function library() {
+    setMenu(false);
+    setSearch("");
+    dialog.current?.showModal();
+  }
+  function toggle(id:number) {
+    p.select(p.selected.includes(id) ? p.selected.filter(n=>n!==id) : [...p.selected,id]);
+  }
+  function newChat() {
+    p.reset();setMode(undefined);
+    setMenu(false);
+    setMinimum(0);
+    input.current?.focus();
+  }
+  const needsFiles = p.selected.length < minimum || (p.ready===false && !p.selected.length);
+  function submit() {
+    if (needsFiles) return p.docs.length ? library() : file.current?.click();
+    if (!locked && p.query.trim()) {p.send(p.query === actions[1][2]); setMinimum(0);}
+  }
+  return <div className="mc">
+    {menu && <button className="mc-mask" aria-label="Close navigation" onClick={()=>setMenu(false)}/>}
+    <aside className={"mc-side"+(menu?" visible":"")}>
+      <Wordmark/>
+      <button disabled={locked} className={!mode?"active":""} onClick={()=>{setMode(undefined);setMenu(false);}}><Sparkles size={18}/>Axiom AI Chat</button>
+      <h3>Document reviews</h3>
+      {tools.map((t,i)=>{const Icon=icons[i];return <button key={t.key} disabled={locked} className={mode===t.key?"active":""} onClick={()=>{setMode(t.key);setMenu(false);}}><Icon size={18}/>{t.name}</button>})}
+      <hr/>
+      <button className="mc-new" onClick={newChat} disabled={locked}><Plus size={18}/>New chat</button>
+      <button onClick={library} disabled={locked}><Files size={18}/>My documents <small>{p.docs.length}</small></button>
+      <h3>Recent chats</h3>
+      <nav>{p.history.map(h=><button key={h.id} title={h.title} className={p.active===h.id?"active":""} disabled={locked}
+        onClick={()=>{setMenu(false);setMinimum(0);setMode(undefined);p.open(h.id);}}><MessageSquare size={15}/><span>{h.title}</span></button>)}
+        {!p.history.length && <p>Your conversations will appear here.</p>}
+      </nav>
+      <footer><span>{p.email[0].toUpperCase()}</span><b title={p.email}>{p.email}</b>
+        <button title="Sign out" aria-label="Sign out" onClick={p.logout}><LogOut size={17}/></button>
+      </footer>
+    </aside>
+    <main className={"mc-main"+(chatting&&!mode?" chatting":"")}>
+      <header><button className="mc-menu" aria-label="Open navigation" onClick={()=>setMenu(true)}><Menu size={19}/></button>
+        <Sparkles size={17}/>{review?.name || "Axiom AI Chat"}
+        <span>{p.demo ? "Shared demo · Sample files only" : p.ready===false ? "Document search" : mode?"4 agents":"Legal assistant"}</span>
+      </header>
+      {review ? <ReviewPage key={review.key+":"+p.selected.join(",")} p={p} tool={review} locked={locked} working={working} setWorking={setWorking} library={library} upload={()=>file.current?.click()} toggle={toggle}/> : <>
+      {chatting ? <div className="mc-thread" ref={thread}>
+        {p.messages.map((m,i)=><article key={i} className={"mc-msg "+m.role}>
+          {m.role==="assistant" && <b><Sparkles size={16}/> Axiom AI</b>}
+          <p>{m.content}</p>
+          {m.sources?.some(s=>s.excerpt) && <details><summary>Source passages ({m.sources.length})</summary>
+            {m.sources.map((s,j)=><blockquote key={j}><strong>{s.label}</strong>{s.excerpt}</blockquote>)}</details>}
+        </article>)}
+        {p.busy && p.messages.at(-1)?.role==="user" && <div className="mc-wait" role="status"><LoaderCircle className="spin" size={16}/> {p.selected.length?"Reading your documents…":"Thinking…"}</div>}
+      </div> : null}
+      <div className="mc-stage">
+        {!chatting && <><Orb/><h1>How can I <em>help?</em></h1>
+          <p>{p.ready===false ? "AI is offline. Attach a document to search its text." : "Ask a question or get help understanding your documents."}</p></>}
+        {p.failed && <button className="mc-error" onClick={p.retry}>Files unavailable. Retry</button>}
+        <div className="mc-box">
+          {!!p.selected.length && <div className="mc-chips">{p.docs.filter(d=>p.selected.includes(d.id)).map(d=>
+            <button key={d.id} disabled={locked} title={"Detach "+d.name} onClick={()=>toggle(d.id)}><FileText size={15}/><span>{d.name}</span><X size={14}/></button>)}</div>}
+          <textarea ref={input} aria-label="Ask Axiom" maxLength={8000} rows={3} value={p.query} disabled={p.busy}
+            placeholder={p.selected.length?"Ask about your documents…":"Ask Axiom anything about a contract…"}
+            onChange={e=>{p.setQuery(e.target.value);setMinimum(0);}}
+            onKeyDown={e=>{if(e.key==="Enter" && !e.shiftKey && !e.nativeEvent.isComposing){e.preventDefault();submit();}}}/>
+          <div className="mc-tools">
+            <button onClick={()=>file.current?.click()} disabled={locked || p.selected.length>=5}><Paperclip size={16}/>{p.uploading?"Uploading…":"Upload"}</button>
+            <button onClick={library} disabled={locked}><Files size={16}/>My files{p.selected.length?" ("+p.selected.length+")":""}</button>
+            <button className="mc-send" aria-label={p.busy?"Stop":needsFiles?"Choose files":"Send"} onClick={p.busy?p.stop:submit}
+              disabled={!p.busy && (locked || !p.query.trim())}>{p.busy?<Square size={16}/>:<ArrowUp size={20}/>}</button>
+          </div>
+        </div>
+        {minimum>p.selected.length && <small>Attach {minimum===2?"at least two files":"a file"} to continue.</small>}
+        {!chatting && p.ready!==false && <div className="mc-actions">{actions.map(([Icon,title,prompt],i)=>
+          <button key={title} disabled={locked} onClick={()=>{
+            const min=i===2?2:1;
+            p.setQuery(prompt);setMinimum(min);
+            if(p.selected.length<min) library();else input.current?.focus();
+          }}><Icon size={16}/>{title}</button>)}</div>}
+      </div>
+      </>}<small className="mc-note">Check important answers against the original documents.</small>
+      {p.toast && <div role="status" className="toast">{p.toast}</div>}
+      <input type="file" hidden ref={file} accept=".pdf,.txt,.docx,.md" onChange={e=>{
+        const f=e.target.files?.[0]; if(f) p.upload(f,mode?id=>select([...selected,id]):undefined);e.target.value="";
+      }}/>
+      <dialog ref={dialog} className="mc-library" aria-label="My documents" onClose={()=>input.current?.focus()}>
+        <header>My documents<button aria-label="Close" onClick={()=>dialog.current?.close()}><X size={18}/></button></header>
+        <label><Search size={16}/><input placeholder="Search my files" value={search} onChange={e=>setSearch(e.target.value)}/></label>
+        <div>{matches.map(d=><div key={d.id}>
+          <button aria-pressed={p.selected.includes(d.id)} disabled={locked || (p.selected.length>=5&&!p.selected.includes(d.id))}
+            onClick={()=>toggle(d.id)}>{p.selected.includes(d.id)?<Check size={17}/>:<FileText size={17}/>}{d.name}</button>
+          <button aria-label={"Delete "+d.name} disabled={locked} onClick={()=>p.remove(d.id)}><Trash2 size={15}/></button>
+        </div>)}
+        {!matches.length && <p>{search?"No matching files.":"Upload a PDF, DOCX, TXT or Markdown file to get started."}</p>}</div>
+        <footer><button onClick={()=>{dialog.current?.close();file.current?.click();}} disabled={locked||p.selected.length>=5}><Plus size={16}/>Upload</button>
+        <button onClick={()=>dialog.current?.close()}>Done · {p.selected.length}/5</button></footer>
+      </dialog>
+    </main>
+  </div>;
+}
+
+type ReviewEvent = {step?:number;index?:number;content?:string;sources?:string[];error?:string;done?:boolean;id?:string};
+function ReviewPage({p,tool,locked,working,setWorking,library,upload,toggle}:{
+  p:Props;tool:typeof tools[number];locked:boolean;working:boolean;setWorking:(v:boolean)=>void;
+  library:()=>void;upload:()=>void;toggle:(id:number)=>void;
+}){
+  const [step,setStep]=useState(-1);
+  const [parts,setParts]=useState<string[]>([]);
+  const [sources,setSources]=useState<string[]>([]);
+  const [error,setError]=useState("");
+  const [report,setReport]=useState("");
+  const [sent,setSent]=useState(false);
+  const request=useRef<AbortController|null>(null);
+  const required=tool.key==="clash"?2:1;
+  async function run(){
+    const ctrl=new AbortController();
+    request.current=ctrl;
+    setWorking(true);setParts([]);setStep(0);setSources([]);setError("");setReport("");setSent(false);
+    try{
+      const r=await p.api("/api/member-review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:tool.key,ids:p.selected}),signal:ctrl.signal});
+      if(!r.ok) throw Error((await r.json()).error);
+      for await(const e of readJsonLines<ReviewEvent>(r)){
+        if(e.error) throw Error(e.error);
+        if(e.sources) setSources(e.sources);
+        if(e.step!==undefined) setStep(e.step);
+        if(e.content) setParts(old=>[...old,e.content!]);
+        if(e.done){setStep(4);setReport(e.id||"");return;}
+      }
+      throw Error("Review interrupted.");
+    }catch(e){setError(ctrl.signal.aborted?"Review stopped.":e instanceof Error?e.message:"Review unavailable.");setStep(-1);}
+    finally{request.current=null;setWorking(false);}
+  }
+  async function email(){
+    setWorking(true);setError("");
+    try{
+      const r=await p.api("/api/member-review/email",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:report})});
+      if(!r.ok) throw Error((await r.json()).error);
+      setSent(true);
+    }catch(e){setError(e instanceof Error?e.message:"Email unavailable.");}
+    finally{setWorking(false);}
+  }
+  return <section className={"mr "+tool.key}>
+    <div className="mr-title"><div><small>AXIOM AI / DOCUMENT REVIEW</small><h1>{tool.name}</h1><p>{tool.note}</p></div>
+      <Blueprint index={tool.key==="construction"?1:tool.key==="acquisition"?0:2}/></div>
+    <div className="mr-panel">
+      <strong>{required===2?"Choose at least two documents":"Choose a document"}</strong>
+      <p>PDF, DOCX, TXT or Markdown · Up to 5 files</p>
+      <div className="mc-chips">{p.docs.filter(d=>p.selected.includes(d.id)).map(d=><button key={d.id} disabled={locked} onClick={()=>toggle(d.id)}><FileText size={14}/><span>{d.name}</span><X size={14}/></button>)}</div>
+      <div className="mr-tools">
+        <button disabled={locked||p.selected.length>=5} onClick={upload}><Paperclip size={16}/>{p.uploading?"Uploading…":"Upload"}</button>
+        <button disabled={locked} onClick={library}><Files size={16}/>My files</button>
+        {working&&step!==4?<button onClick={()=>request.current?.abort()}>Stop</button>:<button className="mr-run" disabled={locked||p.selected.length<required} onClick={run}><Sparkles size={16}/>{step===4?"Run again":"Start review"}</button>}
+      </div>
+    </div>
+    <p>Agents review selected excerpts. Check the original documents for missed terms.</p>
+    <div aria-live="polite">
+      {stages.map((name,i)=><ReportStage key={name} index={i} name={name} content={parts[i]} running={step===i}/>)}
+    </div>
+    {sources.length>0&&<details><summary>Source excerpts ({sources.length})</summary>{sources.map(s=><p key={s}>{s}</p>)}</details>}
+    {step===4&&<div className="mr-panel">{report&&<a style={{display:"block",marginBottom:14,color:"#126854",fontWeight:600}} href={"/api/member-review/pdf/"+report} download>Download PDF report</a>}{sent?"Full PDF report submitted for delivery to "+p.email:report?<>
+      <p>Email the full report, including the summary and quoted document excerpts, to {p.email}. Available for 30 minutes on this page.</p>
+      <button className="mr-run" disabled={working} onClick={email}><Mail size={16}/>{working?"Sending…":"Email full PDF report"}</button></>:"Email requires a verified personal account and configured SMTP."}</div>}
+    {error&&<p role="alert">{error}</p>}
+  </section>;
+}

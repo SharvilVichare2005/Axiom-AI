@@ -1,0 +1,176 @@
+SHARE PURCHASE AGREEMENT
+
+Acquisition of 100% of the Issued Share Capital of NovaSoft Limited
+
+BETWEEN: TechAcquire Corporation (Acquirer)
+
+AND: NovaSoft Limited (Target)
+
+AND: Mr. Arjun Mehta & Ms. Priya Sharma (Sellers)
+
+Dated: October 10, 2026
+
+STRICTLY CONFIDENTIAL
+
+RECITALS
+
+WHEREAS, the Sellers own one hundred percent (100%) of the issued and outstanding shares of NovaSoft Limited (the 'Company'), a private limited company incorporated under the laws of India with CIN: U72200MH2019PTC123456;
+
+WHEREAS, the Acquirer wishes to purchase, and the Sellers wish to sell, all Shares subject to the terms and conditions of this Share Purchase Agreement (the 'Agreement');
+
+NOW, THEREFORE, in consideration of the mutual covenants and agreements set forth herein, and for other good and valuable consideration, the receipt and sufficiency of which are hereby acknowledged, the parties agree as follows:
+
+ARTICLE 1: DEFINITIONS AND INTERPRETATION
+
+1.1  Definitions
+
+"Acquisition Price" means INR 48,00,00,000 (Indian Rupees Forty-Eight Crores), subject to adjustment as set forth in Schedule 3.
+"Business Day" means any day other than a Saturday, Sunday, or public holiday in Mumbai, India.
+"Closing" means the completion of the sale and purchase of the Shares under this Agreement.
+"Closing Date" means thirty (30) Business Days after satisfaction of all Conditions Precedent.
+"Encumbrance" means any mortgage, charge, pledge, lien, option, restriction, right of first refusal, right of pre-emption, third-party right or interest, or other encumbrance.
+"Material Adverse Change" or "MAC" has the meaning set forth in Article 8.
+"Shares" means all 10,000 equity shares of INR 10 each, constituting 100% of the paid-up share capital of the Company.
+
+ARTICLE 2: SALE AND PURCHASE OF SHARES
+
+2.1  Agreement to Sell and Purchase
+
+Subject to the terms and conditions of this Agreement, the Sellers agree to sell and the Acquirer agrees to purchase the Shares, free from all Encumbrances, together with all rights attaching thereto as of the Closing Date.
+
+2.2  Consideration
+
+The total Acquisition Price is INR 48,00,00,000 payable as follows:
+  (a) INR 36,00,00,000 (75%) payable on the Closing Date;
+  (b) INR 9,60,00,000 (20%) placed in escrow for a period of thirty-six (36) months post-Closing as a Warranty Escrow Amount;
+  (c) INR 2,40,00,000 (5%) as a deferred Earnout Payment, subject to the Company achieving revenue targets as set forth in Schedule 4.
+
+ARTICLE 3: CONDITIONS PRECEDENT TO CLOSING
+
+3.1  Conditions Precedent to Acquirer's Obligations
+
+The Acquirer's obligation to complete the purchase of the Shares is conditional upon:
+  (a) Approval from the Competition Commission of India (CCI) under the Competition Act, 2002;
+  (b) Receipt of all required third-party consents, including material customer contracts;
+  (c) No Material Adverse Change having occurred between the date hereof and the Closing Date;
+  (d) All Representations and Warranties of the Sellers being true and accurate in all material respects;
+  (e) Foreign Exchange Management Act (FEMA) approvals for cross-border payment structures.
+
+3.2  Waiver of Conditions
+
+The Acquirer may, in its sole and absolute discretion, waive any of the Conditions Precedent in Clause 3.1, in whole or in part, by written notice to the Sellers. Any such waiver shall not prejudice the Acquirer's rights under the Representations and Warranties.
+
+ARTICLE 4: REPRESENTATIONS AND WARRANTIES OF THE SELLERS
+
+4.1  Sellers' Representations
+
+Each Seller, jointly and severally, represents and warrants to the Acquirer that each of the statements contained in Schedule 2 (Sellers' Warranties) is true, accurate, and not misleading as of the date of this Agreement.
+
+4.2  Warranty Limitations  -  IMPORTANT
+
+Notwithstanding any other provision of this Agreement, the Sellers shall have no liability in respect of any Warranty Claim to the extent that:
+  (a) the facts, circumstances, or matters giving rise to such Warranty Claim were actually known to the Acquirer or its representatives, advisors, or agents prior to the date of this Agreement;
+  (b) [HIDDEN RISK] specific disclosure is deemed to have been made of all information contained in any data room document, index, summary, or oral briefing provided during due diligence, irrespective of whether the Acquirer had the opportunity to review such information, and regardless of whether such information was indexed, searchable, or accessible in practice;
+  (c) the liability would not have arisen but for any act, omission, or transaction by or on behalf of the Acquirer or any Group Company after Closing carried out otherwise than in the ordinary course of business;
+  (d) [HIDDEN RISK] any provision, reserve, or allowance has been made in the Completion Accounts in respect of the matter giving rise to the Warranty Claim, even if such provision was embedded in general accounting reserves and not specifically identified as relating to the matter in question.
+
+4.3  Cap on Liability
+
+The aggregate liability of the Sellers in respect of all Warranty Claims and Tax Claims shall not exceed an amount equal to fifteen percent (15%) of the Acquisition Price (INR 7,20,00,000) in aggregate. This cap applies irrespective of the nature of the breach or whether such breach was fraudulent, willful, or deliberate. For the avoidance of doubt, this cap shall also apply to any claim arising from undisclosed litigation, regulatory investigations, or environmental liabilities existing as of the Closing Date.
+
+4.4  Time Limitation on Claims
+
+No Warranty Claim shall be brought by the Acquirer unless written notice of such claim is given to the Sellers within twelve (12) months of the Closing Date. Claims relating to Tax Warranties must be brought within eighteen (18) months of the Closing Date. Any claim not notified within such period shall be absolutely barred, regardless of when the Acquirer becomes aware of the relevant facts.
+
+ARTICLE 5: RESTRICTIVE COVENANTS  -  POST-CLOSING
+
+5.1  Non-Compete
+
+Each Seller undertakes to the Acquirer that, for a period of twenty-four (24) months after the Closing Date, they shall not, directly or indirectly, engage in any business that competes with the Company's business as conducted as of the Closing Date in the territories of India and Southeast Asia.
+
+5.2  Non-Solicitation
+
+For a period of thirty-six (36) months after the Closing Date, the Sellers shall not solicit, entice, or recruit any employee, consultant, or contractor of the Company who was employed during the twelve (12) months preceding the Closing Date.
+
+5.3  Seller's Right to Compete  -  Exception
+
+Notwithstanding Clause 5.1, the restrictions in this Article 5 shall not apply to any activity carried on by a Seller as a passive investor holding less than thirty percent (30%) of the equity of any competing entity, or to any business in the field of enterprise software, cloud infrastructure, artificial intelligence, data analytics, or mobile applications, PROVIDED THAT such business was in existence prior to the Closing Date in any form, including as a concept, prototype, or unregistered business plan. The Sellers confirm that TechRival Pvt Ltd (incorporated October 2025) is hereby excluded from the scope of the non-compete.
+
+ARTICLE 6: INDEMNIFICATION
+
+6.1  Seller Indemnification
+
+Subject to the limitations in Article 4, the Sellers shall indemnify and hold harmless the Acquirer from any losses, damages, costs, and expenses arising from any breach of this Agreement.
+
+6.2  Acquirer Indemnification  -  Uncapped
+
+The Acquirer shall indemnify the Sellers on a full indemnity basis, without any financial cap, time limitation, or materiality threshold, for any losses, liabilities, claims, costs, or expenses arising from or in connection with:
+  (a) the conduct of the Company's business after the Closing Date;
+  (b) any breach of the Acquirer's representations or obligations under this Agreement;
+  (c) any regulatory action, governmental investigation, or third-party claim arising from any product or service of the Company at any time after Closing, whether or not the relevant product or service was developed or sold prior to Closing.
+For the avoidance of doubt, the indemnity in this Clause 6.2 is unlimited in quantum and duration.
+
+ARTICLE 7: MATERIAL ADVERSE CHANGE
+
+7.1  Definition of MAC
+
+For the purposes of this Agreement, 'Material Adverse Change' means any event, circumstance, or development that has, or would reasonably be expected to have, a material adverse effect on the business, assets, liabilities, financial condition, or results of operations of the Company, taken as a whole.
+
+7.2  MAC Exclusions
+
+Notwithstanding the foregoing, none of the following shall constitute or be taken into account in determining whether a Material Adverse Change has occurred:
+  (a) changes in general economic, financial market, or geopolitical conditions globally or in India;
+  (b) changes in laws, regulations, or accounting standards;
+  (c) any change in the Company's revenue, profits, customer base, or key personnel resulting from the announcement of this transaction or any fact that becomes known to third parties as a result of the due diligence process;
+  (d) any event, occurrence, or condition that is disclosed in the data room or otherwise to the Acquirer prior to the date of this Agreement, including but not limited to the loss of the Company's three largest customers (representing 72% of annual revenue), provided such loss was disclosed in any form prior to the date hereof;
+  (e) acts of God, pandemic, epidemic, or force majeure events of any nature.
+
+ARTICLE 8: GOVERNING LAW AND DISPUTE RESOLUTION
+
+8.1  Governing Law
+
+This Agreement shall be governed by and construed in accordance with the laws of India.
+
+8.2  Arbitration
+
+Any dispute arising out of or in connection with this Agreement shall be referred to and finally resolved by arbitration under the Arbitration and Conciliation Act, 1996. The seat of arbitration shall be Mumbai. The language of arbitration shall be English. The arbitral tribunal shall consist of three arbitrators.
+
+EXECUTION PAGE
+
+IN WITNESS WHEREOF, the parties have executed this Share Purchase Agreement as of the date first written above.
+
+TechAcquire Corporation
+
+Authorised Signatory
+
+Name: ___________________
+
+Title: ___________________
+
+Date: ___________________
+
+NovaSoft Limited
+
+Authorised Signatory
+
+Name: ___________________
+
+Title: ___________________
+
+Date: ___________________
+
+Mr. Arjun Mehta
+
+Seller
+
+PAN: ___________________
+
+Date: ___________________
+
+Ms. Priya Sharma
+
+Seller
+
+PAN: ___________________
+
+Date: ___________________

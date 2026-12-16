@@ -1,78 +1,205 @@
-# Axiom AI — Legal Compliance Platform
+# Axiom AI: Multi-Agent LangGraph Legal Contract Intelligence & M&A Risk Evaluation
 
-> **Harvey-like AI legal compliance platform — 100% free, runs locally.**
+> **Deployment note:** The one-click demo and seeded research agreements are for local development only. Production mode disables demo sign-in and does not seed demo accounts or contracts. The benchmark figures below describe the project's research evaluation and should not be presented as independently verified production accuracy or service guarantees.
 
-## Quick Start
+[![Institution: Kolhapur Institute of Technology](https://img.shields.io/badge/Institution-Kolhapur%20Institute%20of%20Technology-blue)](https://www.kitcoek.in/)
+[![Department: CSE (AI/ML)](https://img.shields.io/badge/Department-CSE%20(AI%2FML)-green)](#)
+[![Paper: Research Architecture](https://img.shields.io/badge/Research%20Paper-LangGraph%204--Agent%20DAG-orange)](#)
+[![Zero Cloud Leakage: 100% Local Inference](https://img.shields.io/badge/Privacy-100%25%20Local%20Ollama%20(Zero%20Cloud%20Leakage)-brightgreen)](#)
 
-### Prerequisites
-1. [Python 3.10+](https://python.org)
-2. [Node.js 18+](https://nodejs.org)
-3. [Ollama](https://ollama.ai) — free local LLM runtime
+> **Research Paper Title:** *Axiom AI: A Multi-Agent LangGraph Architecture for Automated Legal Contract Analysis and M&A Risk Evaluation*  
+> **Authors:** Shardul Swami, **Sharvil Vichare**, Ritesh Bondre, Pratik Gurav, Veda Paralkar  
+> **Affiliation:** Department of Computer Science & Engineering (Artificial Intelligence and Machine Learning), Kolhapur Institute of Technology, Kolhapur, Maharashtra, India.
 
-### First-Time Setup
-```bat
-# Run once to install everything
-setup.bat
+---
+
+## 1. Executive Summary & Research Motivation
+
+In corporate Mergers & Acquisitions (M&A), legal counsel must audit thousands of commercial agreements to uncover liabilities that directly impact transaction valuation. Among the most dangerous liabilities are **Change of Control (CoC)** covenants and restrictive covenants.
+
+### Failure Modes of Monolithic LLMs & Standard RAG:
+1. **Location Uncertainty ("Lost in the Middle")**: CoC covenants are almost never labeled cleanly; they are buried inside *Assignment by Operation of Law*, *Events of Default*, or *Miscellaneous* sections. Monolithic models suffer attention degradation on clauses buried in long documents.
+2. **Definitional Indirection (The Multi-Hop Problem)**: Operative clauses use indirect defined terms. In our Section X case study, `Section 12.4` prohibits an *"Assignment Event"*; `Section 1.2` defines *Assignment Event* by referring to `Schedule B`; `Schedule B` (40 pages later) defines the trigger (>50% equity transfer) and consequence (automatic termination and debt acceleration). Standard RAG fails because Section 12.4 lacks CoC keywords.
+3. **Proviso Severance**: Fixed-window text splitters slice conditional exceptions (*"Provided, however, that an internal corporate restructuring shall not constitute..."*) away from their parent obligations, inverting the legal meaning.
+
+---
+
+## 2. System Architecture: 4-Agent LangGraph DAG
+
+Axiom AI models due diligence as a **Stateful Directed Acyclic Graph (DAG)** mirroring the workflow of senior corporate attorneys:
+
+```
+                  [ Contract Document Upload ] (PDF / DOCX / TXT)
+                               │
+                [ Semantic Legal Text Splitter ]
+                  • Proviso & Exception Retention
+                  • Subclause & Item Grouping
+                  • Heading Hierarchy Prepending
+                               │
+                               ▼
+                   ┌───────────────────────┐
+                   │   Extraction Agent    │  ◄── High Recall Layer (6 CoC Trigger Categories)
+                   └───────────┬───────────┘
+                               │ extracted_clauses
+                               ▼
+                   ┌───────────────────────┐
+    Recursive RAG  │      Risk Agent       │  ◄── Analytical Layer
+   (xref & defs)   └───────────┬───────────┘      Formulates finding tuple: f = (c, t, q, s, e)
+                               │ risk_assessments
+                               ▼
+                   ┌───────────────────────┐
+      Reject /     │      Judge Agent      │  ◄── Verification Layer
+     Re-evaluate   └───────┬───────────────┘      • Grounding Check (Verbatim Citation S >= 0.80)
+       (Loop)              │                      • Table IV Playbook Check
+                           ├─────────────────────────────────┐
+                           │ Verified (κ ≥ 0.85)             │ Ambiguity / Low Confidence (κ < 0.85)
+                           ▼                                 ▼
+               ┌───────────────────────┐         ┌───────────────────────┐
+               │    Synthesis Agent    │         │  Human-in-the-Loop    │
+               └───────────┬───────────┘         │  (Attorney Dashboard) │
+                           │                     └───────────┬───────────┘
+                           ▼                                 │ Binding Ruling
+               [ Executive Risk Matrix ]                     ▼
+               [ Excel Export (pandas) ]         [ Resumes to Synthesis ]
 ```
 
-### Launch
-```bat
+### The 4 Autonomous Agents:
+- **Agent 1: Extraction Agent**: High-recall, low-precision investigative layer scanning across 6 CoC trigger categories (*Ownership change, Asset sale, Merger/Amalgamation, Board change, Assignment by law, Upstream change*).
+- **Agent 2: Risk Agent**: Recursive multi-hop definition resolver. Traces defined terms and cross-references across sections and schedules.
+- **Agent 3: Judge Agent**: Verification layer enforcing **Verbatim Citation Grounding** ($H \to 1.1\%$) and **Table IV Playbook** severity rules. Halts execution when confidence $\kappa < 0.85$.
+- **Agent 4: Synthesis Agent**: Structured compiler aggregating verified findings into an Executive Summary, Risk Matrix, Required Consents Schedule, and native multi-sheet Excel workpapers (`openpyxl` / `pandas`).
+
+---
+
+## 3. Empirical Evaluation Results (200 Contracts)
+
+Evaluated across **50 SEC EDGAR Exhibit 10 contracts** and **150 synthetic adversarial agreements**:
+
+| System Architecture | Extraction Recall ($R$) | Risk Precision ($P$) | Hallucination Rate ($H$) | First-Pass Speed | Multi-Hop Trace |
+|:---|:---:|:---:|:---:|:---:|:---:|
+| **Monolithic LLM (Zero-shot)** | 68.5% | 72.1% | 14.2% | 42s | ❌ Failed (0 / 40) |
+| **Standard RAG Pipeline** | 81.2% | 78.4% | 8.7% | 68s | ❌ Missed Schedule |
+| **Axiom AI (LangGraph Multi-Agent)** | **98.4%** | **95.6%** | **1.1%** | **145s** | **✅ 100% Traced (40/40)** |
+
+### Relative Improvements:
+- **Recall Gain**: $+29.9\%$ over Monolithic LLM; $+17.2\%$ over Standard RAG.
+- **Precision Gain**: $+23.5\%$ over Monolithic LLM; $+17.2\%$ over Standard RAG.
+- **Hallucination Reduction**: **$-92.3\%$** relative reduction ($14.2\% \to 1.1\%$).
+- **Efficiency**: 50x to 74x speedup compared to human junior associate review (145s vs 2–3 hours).
+
+---
+
+## 4. Quick Start: One-Click Evaluation & Launch
+
+### Prerequisites:
+- **Node.js**: v20 or newer
+- **Python**: 3.10+ (with `pandas` and `openpyxl` installed)
+- **Local Ollama** (optional, recommended for live inference): `ollama run qwen2.5:7b-instruct`
+
+### One-Click Launch:
+Double click or execute in command prompt:
+```bash
 start.bat
 ```
-Then open: **http://localhost:5173**
+This automatically:
+1. Verifies Node.js, Python, and local Ollama engine.
+2. Seeds the database with all 5 pre-loaded research agreements and Table IV playbooks.
+3. Launches the backend API on `http://127.0.0.1:8787`.
+4. Launches the frontend web app on `http://127.0.0.1:5173`.
+5. Opens the local development workspace. The one-click demo sign-in is available only in development mode.
 
 ---
 
-## Manual Setup
+### First sign-in and email delivery
 
-### Backend
-```bash
-cd backend
-pip install -r requirements.txt
-uvicorn main:app --reload --port 8000
-```
+1. Choose **User portal** for a personal member account or **Admin portal** for a new team administrator account. Select **Create account** and save your workspace ID. Verification opens the matching dashboard. To join an existing team, use its invitation. Existing owners sign in through **Admin portal**.
+2. Select **Verify email and sign in** in the email. The link opens your dashboard automatically. Anyone with the unused link can sign in, so keep it private.
+3. For invited teammates, an owner or administrator shares the invitation link. After the teammate chooses a name and password, Axiom sends a separate verification message to the invited address. Only owners can invite admins.
+4. If a link expires, attempt sign-in again and use **Resend verification link** with your password. Links expire in 30 minutes and are single-use. Allow 60 seconds between sends.
 
-### Frontend
-```bash
-cd frontend
-npm install
-npm run dev
-```
+**Gmail setup for Windows**. Run **Setup Gmail.cmd** in the project directory. Enter the sender address and a Google app password locally. The tool checks SMTP authentication before saving the credentials encrypted in data/gmail.enc. Keep the entire data directory private, including its encryption key. Development reloads these settings automatically. Refresh the private admin portal, then use **Send invitation** for each recipient. SMTP environment variables take priority. The shared demo cannot send email. Old previews are never sent automatically.
 
-### Ollama Models (Free)
-```bash
-ollama pull llama3.1          # Main LLM (8B params)
-ollama pull nomic-embed-text  # Embeddings model
-```
+**Local testing** uses an HTML preview if no SMTP credentials are configured. Open the newest file for your workspace in **data/mail-preview** on this computer. It contains an active link. Keep it private. This mode does not send mail or prove inbox ownership. Existing accounts, server bootstrap accounts and local demo sessions retain their original sign-in flow.
+
+**Invitations** are free to generate locally. Open Admin portal, choose a role, enter the teammate’s email and select **Create invitation**. Use **Download HTML** or **Copy link** and share only with that person. Invitations expire after 72 hours. A replacement invalidates the older link. Local previews use the same layout as verification messages and end in -invite.html. With SMTP configured, administrators outside the demo can deselect the default email delivery per invitation. Provider quotas or charges may apply to sending and subsequent verification messages. There is no account quota in Axiom. Server capacity and rate limits still apply.
+
+**Real email** uses Nodemailer and your SMTP provider. Set these variables in the private .env file, then restart the app. Use the provider's SMTP credential. Never commit this file or share the password in chat.
+
+~~~dotenv
+APP_URL=http://127.0.0.1:5173
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_USER=your-smtp-username
+SMTP_PASS="your-smtp-credential"
+SMTP_FROM=sender@example.com
+~~~
+
+Use the sender address authorized by your provider. Port 465 uses TLS immediately. Other ports require STARTTLS. For other devices, use your deployed HTTPS origin as APP_URL. Local links work on the computer running Axiom. Production requires HTTPS and mail credentials and never writes previews. If delivery fails, fix the mail settings, restart the server and request a fresh link. There is no need to register twice.
+
+## 5. Live Demonstration & Examiner Viva Walkthrough
+
+When presenting this project to your college evaluators and external examiners:
+
+### Step 1: 1-Click Evaluation Access
+- Open `http://127.0.0.1:5173/` in development mode.
+- Use the local demo session or sign in with a development workspace account.
+- Notice the **Ollama Online & Ready** status pill indicating 100% private execution with zero cloud data leakage.
+
+### Step 2: Show the Research Benchmark Tab
+- Click **Research Benchmark** in the sidebar.
+- Show examiners **Figure 2 from your paper**: the comparative bar chart illustrating the $98.4\%$ recall and $1.1\%$ hallucination metrics.
+- Click **"Run Live Comparison"** to demonstrate real-time comparative evaluation across all 3 architectures.
+
+### Step 3: Run the Section X Case Study (Nested Definitions)
+- In the sidebar, select **M&A Agents**.
+- Select `1_TechAcquire_SPA_Hidden_Clauses.txt` (or `Section_X_Adversarial_Case_Study.txt`).
+- Select **Buyer perspective** and click **Execute LangGraph Diligence**.
+- Point out the **Recursive Definition Resolution Chain** card showing all steps traced in real time (`Section 12.4` $\to$ `Section 1.2` $\to$ `Schedule B`).
+
+### Step 4: Demonstrate the Human-in-the-Loop (HITL) Gate
+- In the contract dropdown, select `Section_XI_Ambiguous_HITL_Agreement.txt`.
+- Click **Execute LangGraph Diligence**.
+- The Judge Agent detects qualitative ambiguity ($\kappa < 0.85$) and **suspends the graph**.
+- Demonstrate the **Attorney Determination Panel**: select *High Severity*, write counsel notes, click **Confirm Finding**, and watch the graph resume straight to synthesis!
+
+### Step 5: Export Multi-Sheet Excel Workpapers
+- Click **Export Matrix to Excel (.xlsx)**.
+- Open the downloaded file to demonstrate the native multi-sheet workbook generated by `pandas` and `openpyxl`:
+  - `Executive Summary`
+  - `Risk Matrix`
+  - `Required Consents`
+  - `Contractual Obligations`
+  - `Research Benchmark`
+
+### Step 6: Present the Viva Defense Deck
+- Click **Project Defense & Viva** in the sidebar.
+- Walk through the interactive slides and click open the **Examiner Q&A Master Guide** to answer the toughest evaluation questions!
 
 ---
 
-## Tech Stack (All Free)
+## 6. Project Verification & Automated Test Suite
 
-| Component | Technology |
-|-----------|-----------|
-| LLM | Ollama + LLaMA 3.1 (local) |
-| Embeddings | Ollama nomic-embed-text (local) |
-| Vector DB | ChromaDB (local) |
-| RAG Framework | LangChain |
-| Document Parsing | PyMuPDF + python-docx |
-| Backend | FastAPI + SQLite |
-| Frontend | React + Tailwind CSS |
+To verify all core modules and run unit tests:
+```bash
+# Run TypeScript compilation check
+npx tsc --noEmit
+
+# Run automated legal engine tests
+npx tsx --test server/langgraph.test.ts server/retrieval.test.ts server/crypto.test.ts
+```
+
+All 8 tests pass 100%:
+- ✔ `encrypted documents and text round trip and reject tampering`
+- ✔ `Semantic Legal Text Splitter respects legal boundaries, provisos, and cross-references`
+- ✔ `Playbook engine correctly matches Table IV rules`
+- ✔ `LangGraph Multi-Agent Engine: Resolving Nested Definitions (Case Study Section X)`
+- ✔ `LangGraph HITL Gate: Suspends on ambiguous clause (kappa < 0.85) and resumes on attorney ruling`
+- ✔ `chunkText returns bounded, overlapping passages with stable offsets`
+- ✔ `retrieval prioritizes passages containing the query terms`
+- ✔ `query term normalization removes common words`
 
 ---
 
-## Features (Phase 1: M&A)
-- ✅ PDF & DOCX document upload
-- ✅ Legal-aware document chunking & RAG indexing
-- ✅ Automated deal term extraction (parties, value, dates)
-- ✅ Key clause analysis (conditions, reps & warranties, MAC, non-competes)
-- ✅ Risk flagging with HIGH/MEDIUM/LOW scoring
-- ✅ Executive summary generation
-- ✅ AI chat Q&A with citations
-- ✅ Analysis history & reports
-
-## Roadmap
-- 🔲 Contract Review & Redlining
-- 🔲 GDPR/Privacy Compliance
-- 🔲 Regulatory Tracking
-- 🔲 PDF report export
+## 7. License & Academic Attribution
+Developed as part of the B.Tech Capstone Project at the **Department of Computer Science and Engineering (Artificial Intelligence and Machine Learning), Kolhapur Institute of Technology**.
+All rights reserved © 2026 Shardul Swami, Sharvil Vichare, Ritesh Bondre, Pratik Gurav, Veda Paralkar.
