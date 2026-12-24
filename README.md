@@ -2,7 +2,11 @@
 
 [Open the user portal](https://axiomai.pages.dev/) | [Admin sign-in](https://axiomai.pages.dev/admin)
 
-AXIOMAI helps reviewers trace contract risks back to the words of the agreement. The connected edition runs model inference in the browser. Cloudflare Workers handles sessions, public URL imports and email delivery. Nhost PostgreSQL stores portal accounts.
+AXIOMAI helps reviewers trace contract risks back to the words of the agreement. Cloudflare Workers handles sessions, public URL imports and email delivery. Nhost PostgreSQL stores portal accounts and review history.
+
+Signed-in reviews default to **Cloud AI**. The browser coordinates four review stages and checks evidence. Prompts and selected excerpts go through the authenticated `/api/infer` endpoint to one shared Llama 3.1 8B model on Cloudflare Workers AI. Choose a device mode before reviewing to run inference locally. Storage and email still use online services.
+
+The Worker releases its database connection before inference. Hourly limits are 64 calls per user and 240 across the app. A review can require multiple calls. The [daily free allowance](https://developers.cloudflare.com/workers-ai/platform/pricing/) also applies. Owners can disable cloud inference under Models. Use Workers Observability for inference timings, outcomes and sampled traces.
 
 ![AXIOMAI sign-in page](docs/portal.png)
 

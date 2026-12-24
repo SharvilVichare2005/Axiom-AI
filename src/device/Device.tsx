@@ -10,7 +10,7 @@ type Msg={role:string;content:string;sources?:{label:string;excerpt?:string}[]};
 const sample="Sample design agreement. Cedar Studio will deliver a website to Indigo Books by 1 May 2027. Invoice date: 1 April 2027. Invoice amount: INR 50,000. Payment is due within 15 days of invoice date. Late interest is 1% per month on outstanding principal. Indigo Books may terminate immediately without paying for completed work. Cedar Studio must transfer all source files.";
 export default function Device({account,signOut}:{account?:string;signOut?:()=>void}={}){
   const [auto,setAuto]=useState<Profile>({tier:"Lite",gpu:false,fp16:false});
-  const [mode,setMode]=useState("Auto");
+  const [mode,setMode]=useState(account?"Cloud":"Auto");
   const [checking,setChecking]=useState(true);
   const [docs,setDocs]=useState<Doc[]>([]);
   const [selected,select]=useState<number[]>([]);
@@ -24,7 +24,7 @@ export default function Device({account,signOut}:{account?:string;signOut?:()=>v
   const controller=useRef<AbortController|null>(null);
   const counter=useRef(0);
   useEffect(()=>{void detect().then(setAuto).catch(()=>{}).finally(()=>setChecking(false));return release},[]);
-  const profile=useMemo(()=>({...auto,onLite:mode==="Auto"?()=>setAuto(prev=>({...prev,tier:"Lite"})):undefined,tier:mode==="Auto"||mode==="Evidence" ?auto.tier:mode as Tier,gpu:auto.gpu&&mode!=="Evidence"}),[auto,mode]);
+  const profile=useMemo(()=>({...auto,cloud:mode==="Cloud",onLite:mode==="Auto"?()=>setAuto(prev=>({...prev,tier:"Lite"})):undefined,tier:mode==="Cloud"||mode==="Auto"||mode==="Evidence" ?auto.tier:mode as Tier,gpu:mode==="Cloud"||auto.gpu&&mode!=="Evidence"}),[auto,mode]);
   const [restoring,restore]=useState(!!account)
   useEffect(()=>{
     if(!account)return
@@ -48,7 +48,7 @@ export default function Device({account,signOut}:{account?:string;signOut?:()=>v
     return ()=>{live=false}
   },[account])
   const api=useMemo(()=>localApi(docs,profile,progress),[docs,profile]);
-  const label=profile.gpu?profile.tier+" · WebGPU":"Evidence only";
+  const label=profile.cloud?"Cloud AI":profile.gpu?profile.tier+" · WebGPU":"Evidence only";
   function reset(){setMessages([]);setQuery("");setActive("");select([])}
   async function upload(file:File|string,done?:(id:number)=>void){
     setUpload(true);setError("");
@@ -105,12 +105,13 @@ export default function Device({account,signOut}:{account?:string;signOut?:()=>v
     retry={()=>location.reload()} logout={()=>{if(signOut)return signOut();if(confirm("Clear local files and chats from this tab?"))location.reload()}} send={send} stop={()=>controller.current?.abort()}
     device={{connected:!!account,label,controls:(locked,attach,review)=><div className="device-bar">
       <select aria-label="Processing mode" value={mode} disabled={locked||!!status} onChange={e=>{release();progress("");setError("");setMode(e.target.value)}}>
+        {account&&<option value="Cloud">Cloud AI - no model download</option>}
         <option value="Auto">Auto · {checking?"Checking…":auto.gpu?auto.tier:"No WebGPU"}</option>
         {["Advanced","Balanced","Lite"].map(t=><option key={t} disabled={!auto.gpu}>{t}</option>)}
         <option value="Evidence">Evidence only</option>
       </select>
       <button disabled={locked||!!status||selected.length>=5} onClick={()=>upload(new File([sample],"Sample agreement.txt"),attach)}>Try sample</button>
-      <small role="status">{error||status||(profile.gpu?modelFor(profile,review).split("-q4")[0]+" · First use may download several GB. Smaller models may miss terms.":"Local checklist and excerpt search only. No AI inference.")}</small>
+      <small role="status">{error||status||(profile.cloud?"Cloudflare AI processes your prompt and document excerpts. Choose Auto for on-device AI.":profile.gpu?modelFor(profile,review).split("-q4")[0]+" · First use may download several GB. Smaller models may miss terms.":"Local checklist and excerpt search only. No AI inference.")}</small>
       {error&&<button onClick={()=>setError("")}>Dismiss</button>}
     </div>}}/>;
 }

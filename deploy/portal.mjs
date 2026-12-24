@@ -48,7 +48,8 @@ export default {async fetch(req,env,ctx){
  const upload=path==="store-file"
  const pdf=path==="report"||path==="archive"
  if(upload&&(!req.headers.get("content-type")?.startsWith("multipart/form-data;")||!(Number(req.headers.get("content-length"))<=22500000)))return fail("File too large.")
- if(!upload&&(req.headers.get("content-type")!==(pdf?"application/pdf":"application/json")||!(Number(req.headers.get("content-length"))<=(pdf?1500000:path==="save-chat"?1000000:8192))))return fail("Invalid request size.")
+ if(!upload&&(req.headers.get("content-type")!==(pdf?"application/pdf":"application/json")||!(Number(req.headers.get("content-length"))<=(pdf?1500000:path==="save-chat"?1000000:path==="infer"?60000:8192))))return fail("Invalid request size.")
+ let released=false
  const db=new pg.Client({connectionString:env.DB,ssl:{rejectUnauthorized:true},connectionTimeoutMillis:8000})
  const q=async(sql,...args)=>(await db.query(sql.replaceAll("@users","axiom_private.portal_accounts"),args)).rows
  try{
@@ -155,12 +156,35 @@ export default {async fetch(req,env,ctx){
  if(path==="session")return json({user})
  if(path==="logout"){await q("update @users set session_id=null where session_id=$1",sid);return json({ok:true},200,"deleted")}
  if(path==="controls"){
- if(!user.isOwner||!["import","email","uploads"].includes(b.feature)||typeof b.enabled!=="boolean")return fail("Owner required.",403)
+ if(!user.isOwner||!["import","email","uploads","inference"].includes(b.feature)||typeof b.enabled!=="boolean")return fail("Owner required.",403)
  await q("insert into axiom_private.portal_controls values($1,$2) on conflict(feature) do update set enabled=excluded.enabled",b.feature,b.enabled)
  return json({ok:true})
  }
- const feature=upload?"uploads":path==="import"?"import":["report","resend"].includes(path)?"email":null
+ const feature=path==="infer"?"inference":upload?"uploads":path==="import"?"import":["report","resend"].includes(path)?"email":null
  if(feature&&(await q("select feature from axiom_private.portal_controls where feature=$1 and not enabled",feature)).length)return fail("Disabled by owner.",403)
+ if(path==="infer"){
+ if(!env.AI)return fail("Hosted model unavailable. Choose Lite or Evidence only.",503)
+ if(typeof b.system!=="string"||typeof b.input!=="string"||!b.input.trim()||b.input.length+b.system.length>32000)return fail("Select a shorter passage or use local mode.")
+ await limit("infer:"+user.id,64)
+ await limit("inference-total",240)
+ await db.end()
+ released=true
+ const started=Date.now()
+ const model="@cf/meta/llama-3.1-8b-instruct-fp8-fast"
+ let outcome="unavailable"
+ try{
+ const group=b.schema&&Object.keys(b.schema.properties||{})[0]
+ const fields=group==="findings"?{source:{type:"integer"},quote:{type:"string"},finding:{type:"string"},risk:{type:"string"}}:{risk:{type:"string"},proposedWording:{type:"string"},verificationQuestion:{type:"string"}}
+ const schema={type:"object",properties:{[group]:{type:"array",items:group==="approved"?{type:"integer"}:{type:"object",properties:fields,required:Object.keys(fields)}}},required:[group]}
+ if(b.schema&&!["findings","approved","solutions"].includes(group))return fail("Unsupported format.")
+ const result=await env.AI.run(model,{messages:[{role:"system",content:b.system+(b.schema?" Return a JSON object with an array named "+group+" populated from the supplied excerpts.":"")},{role:"user",content:b.input}],max_tokens:1400,temperature:0.1,...(b.schema?{response_format:{type:"json_schema",json_schema:schema}}:{})})
+ const answer=typeof result.response==="string"?result.response:JSON.stringify(result.response)
+ if(!answer)return fail("Empty model response.",503)
+ outcome="ok"
+ return json({answer})
+ }catch{return fail("Hosted AI unavailable or quota reached. Select Lite or Evidence only.",503)}
+ finally{console.log(JSON.stringify({event:"inference",model,outcome,elapsedMs:Date.now()-started,structured:!!b.schema}))}
+ }
  if(upload){
  const form=await req.formData(),file=form.get("file"),text=form.get("text"),source=String(form.get("source")||"")
  if(!file?.size||file.size>20971520||typeof text!=="string"||!text.trim()||text.length>200000||source.length>4096)return fail("Invalid file.")
@@ -239,5 +263,5 @@ export default {async fetch(req,env,ctx){
  if(e instanceof RangeError)return fail("Try again later.",429)
  console.log("Portal failure",e.name,e.code,/^SMTP \d+$/.test(e.message)?e.message:"")
  return fail("Service unavailable. Try again shortly.",503)
- }finally{ctx.waitUntil(db.end().catch(()=>{}))}
+ }finally{if(!released)ctx.waitUntil(db.end().catch(()=>{}))}
 }}

@@ -40,13 +40,13 @@ export function Models({controls,owner,refresh}:{controls:Record<string,boolean>
  }catch(e){set(old=>({...old,[key]:String(e).slice(0,110)}))}
  finally{show("");release()}
  }
- return <><article className="settings-card"><h3>Model checks</h3>
+ return <><article className="settings-card"><h3>Model checks</h3><p>Hosted chat and four review stages use Cloudflare Workers AI, Llama 3.1 8B FP8 Fast. Local checks below run separately.</p>
  <p>WebLLM on this browser. One synthetic invoice tests amount, days and rate. This is not a measure of legal accuracy. First run downloads model weights.</p>
  {(["Lite","Balanced","Advanced"] as Tier[]).map(tier=><section key={tier}><h4>{tier}</h4>{[false,true].map(review=><div key={String(review)} className="document-row"><div className="doc-details"><b>{review?"Four-agent review":"Chat"} · {modelFor({tier,gpu:true,fp16:true},review).split("-q4")[0]}</b><small>4-bit · FP16 or FP32 · {scores[tier+review]||"Untested"}</small></div><button className="outline-button" disabled={!!status} onClick={()=>test(tier,review)}>Test</button></div>)}</section>)}
  <p>Evidence only uses keyword matching without a model.</p>
  {status&&<p role="status">{status} <button onClick={()=>ctrl.current?.abort()}>Stop</button></p>}</article>
  <article className="settings-card"><h3>Workspace services</h3>
- {["uploads","import","email"].map(feature=><div key={feature} className="document-row"><b>{feature==="email"?"Report email":feature==="import"?"URL import":"Document uploads"}</b>
+ {["inference","uploads","import","email"].map(feature=><div key={feature} className="document-row"><b>{feature==="inference"?"Cloud AI":feature==="email"?"Report email":feature==="import"?"URL import":"Document uploads"}</b>
  <button className="outline-button" disabled={!owner} onClick={async()=>{
  const enabled=controls[feature]===false
  if(!confirm((enabled?"Enable ":"Disable ")+feature+" for all users?"))return

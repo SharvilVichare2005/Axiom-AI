@@ -2,8 +2,16 @@ import {modelFor,type Profile} from "./modes";
 let worker:Worker|undefined;
 let busy=false;
 export function release(){worker?.terminate();worker=undefined}
-export function generate(profile:Profile,system:string,input:string,signal:AbortSignal,status:(s:string)=>void,schema?:object):Promise<string>{
+export async function generate(profile:Profile,system:string,input:string,signal:AbortSignal,status:(s:string)=>void,schema?:object):Promise<string>{
   signal.throwIfAborted();
+  if(profile.cloud){
+    status("Cloudflare AI - processing selected text...")
+    const r=await fetch("/api/infer",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({system,input,schema}),signal})
+    if(r.status===429)throw Error("Hourly limit reached. Switch to Lite or Evidence only.")
+    const data=await r.json()
+    if(!r.ok)throw Error(data.error||"Cloud unavailable. Choose a local mode.")
+    return data.answer
+  }
   if(busy) throw Error("Wait for the current analysis to finish.");
   const model=modelFor(profile,!!schema);
   const w=worker??=new Worker(new URL("./model.worker.ts",import.meta.url),{type:"module"});

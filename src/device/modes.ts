@@ -1,5 +1,5 @@
 export type Tier="Advanced"|"Balanced"|"Lite";
-export type Profile={onLite?:()=>void;tier:Tier;gpu:boolean;fp16:boolean};
+export type Profile={cloud?:boolean;onLite?:()=>void;tier:Tier;gpu:boolean;fp16:boolean};
 export function chooseMode(gpu:boolean,fp16:boolean,memory:number,cores:number,buffer:number,mobile:boolean):Profile {
   // Browser memory hints are rounded, sometimes capped at 8 GB. Allocation can still fail.
   const advanced=!mobile && memory>=8 && cores>=8 && buffer>=1024**3;
