@@ -69,6 +69,7 @@
   color: #fffaf0;
   white-space: nowrap;
 }
+.access-form > .axiom-logo { color: var(--pine); }
 .axiom-logo svg { color: var(--gold); margin-right: 11px; }
 .axiom-logo span {
   font: 650 .42em/1 var(--sans);
