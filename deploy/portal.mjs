@@ -41,7 +41,7 @@ export default {async fetch(req,env,ctx){
  }
  if(!env.DB)return fail("Portal setup pending.",503)
  if(req.method!=="POST"||req.headers.get("Origin")!==url.origin)return fail("Invalid request.",403)
- const pdf=path==="report"
+ const pdf=path==="report"||path==="archive"
  if(req.headers.get("content-type")!==(pdf?"application/pdf":"application/json")||!(Number(req.headers.get("content-length"))<=(pdf?1500000:8192)))return fail("Invalid request size.")
  const db=new pg.Client({connectionString:env.DB,ssl:{rejectUnauthorized:true},connectionTimeoutMillis:8000})
  const q=async(sql,...args)=>(await db.query(sql.replaceAll("@users","axiom_private.portal_accounts"),args)).rows
@@ -95,10 +95,28 @@ export default {async fetch(req,env,ctx){
  return json(await q("select id,email,slug,verified,blocked,last_login from @users where role='member' order by id desc limit 500"))
  }
  if(path==="import"){await limit("url"+user.id,30);return await remote(b.url)}
- if(pdf){
- await limit("report"+user.id,6);await limit("mail",80)
- const data=Buffer.from(await req.arrayBuffer())
+ if(path==="history")return json(await q("select id,title,created from axiom_private.portal_reports where account_id=$1 and id<$2 order by id desc limit 21",user.id,b.before||2147483647))
+ if(path==="remove-report"){
+ await q("delete from axiom_private.portal_reports where account_id=$1 and id=$2",user.id,b.id)
+ return json({ok:true})
+ }
+ if(pdf||path==="download"||path==="resend"){
+ let data
+ if(pdf)data=Buffer.from(await req.arrayBuffer())
+ else{
+ const [row]=await q("select pdf from axiom_private.portal_reports where account_id=$1 and id=$2",user.id,b.id)
+ if(!row)return fail("Report unavailable.",404)
+ data=row.pdf
+ if(path==="download")return new Response(data,{headers:{"Content-Type":"application/pdf","Cache-Control":"private, no-store","Content-Disposition":"attachment; filename=Axiom-review.pdf"}})
+ }
  if(data.subarray(0,5).toString()!=="%PDF-")return fail("Invalid PDF.")
+ if(path==="archive"){
+ await limit("archive"+user.id,20)
+ const title=decodeURIComponent(req.headers.get("X-Title")||"Contract review").slice(0,220)
+ await q("insert into axiom_private.portal_reports(account_id,title,pdf) values($1,$2,$3)",user.id,title,data)
+ return json({ok:true})
+ }
+ await limit("report"+user.id,6);await limit("mail",80)
  const recipient=req.headers.get("X-Client-Email")
  if(recipient!==null){
  if(recipient.length>254||!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(recipient))return fail("Invalid recipient.")

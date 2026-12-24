@@ -29,6 +29,11 @@ export async function sendReport(stages:readonly string[],parts:string[],sources
  y+=1
  }
  })
+ if(action==="archive"){
+ const saved=await fetch("/api/archive",{method:"POST",headers:{"content-type":"application/pdf","X-Title":encodeURIComponent(recipient)},body:doc.output("blob")})
+ if(!saved.ok)throw Error("Archive failed")
+ return
+ }
  if(action==="Save PDF"){doc.save("Axiom-review.pdf");return}
  const headers=new Headers({"content-type":"application/pdf"})
  if(action==="Email client"){

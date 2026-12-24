@@ -1,5 +1,6 @@
 import { ClipboardPaste } from "lucide-react";
 import { TimeMachine } from "./TimeMachine";
+import {ReportHistory} from "../device/ReportHistory";
 import { History } from "lucide-react";
 import { Orb } from "./Orb";
 import {failure} from "./FailureHelp";
@@ -127,6 +128,7 @@ export default function MemberChat(chat: Props) {
       <button disabled={locked} className={!mode?"active":""} onClick={()=>{setMode(undefined);setMenu(false);}}><Sparkles size={18}/>Axiom AI Chat</button>
       <h3>Document reviews</h3>
       {tools.map((t,i)=>{const Icon=icons[i];return <button key={t.key} disabled={locked} className={mode===t.key?"active":""} onClick={()=>{setMode(t.key);setMenu(false);}}><Icon size={18}/>{t.name}</button>})}
+      {p.device?.connected&&<ReportHistory locked={locked} closeMenu={()=>setMenu(false)}/>}
       <h3>Intelligence</h3>
       <button disabled={locked} className={mode==="timeline"?"active":""} onClick={()=>{setMode("timeline");setMenu(false);}}>
         <History size={18}/>Legal Time Machine
@@ -204,7 +206,7 @@ export default function MemberChat(chat: Props) {
             if(p.selected.length<min) library();else input.current?.focus();
           }}><Icon size={16}/>{title}</button>)}</div>}
       </div>
-      </>}<small className="mc-note">{p.device?.connected?"Files and chats clear on refresh. Imported URLs and emailed reports pass through the server.":p.device?"Files and chats stay in this tab. Refreshing clears them. Verify results against your agreement.":"Workspace admins can access files and reports. Encrypted records may sync to Nhost. Check answers against the originals."}</small>
+      </>}<small className="mc-note">{p.device?.connected?"Completed PDFs with source excerpts save to Report history. Files and chats clear on refresh. Imported URLs and emailed reports pass through the server.":p.device?"Files and chats stay in this tab. Refreshing clears them. Verify results against your agreement.":"Workspace admins can access files and reports. Encrypted records may sync to Nhost. Check answers against the originals."}</small>
       {p.toast && <div role="status" className="toast">{p.toast}</div>}
       <input type="file" hidden ref={file} accept=".pdf,.txt,.docx,.md" onChange={e=>{
         const f=e.target.files?.[0]; if(f) p.upload(f,mode?id=>select([...selected,id]):undefined);e.target.value="";
@@ -263,12 +265,24 @@ function ReviewPage({pasteButton,p,tool,locked,working,setWorking,library,upload
     try{
       const r=await p.api("/api/member-review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:tool.key,ids:p.selected}),signal:ctrl.signal});
       if(!r.ok) throw Error((await r.json()).error);
+      const outputs:string[]=[]
+      let citations:string[]=[]
       for await(const e of readJsonLines<ReviewEvent>(r)){
+        if(e.content)outputs.push(e.content)
+        if(e.sources)citations=e.sources
         if(e.error){failure("review");throw Error(e.error);}
         if(e.sources) setSources(e.sources);
         if(e.step!==undefined) setStep(e.step);
         if(e.content){setBriefs(old=>[...old,e.brief||""]); setParts(old=>[...old,e.content!]);}
-        if(e.done){setDownloadOnly(!!e.downloadOnly);setStep(4);setReport(e.id||"");return;}
+        if(e.done){
+          if(p.device?.connected&&outputs.length===4){
+            try{
+              const title=tool.name+" / "+p.docs.filter(d=>p.selected.includes(d.id)).map(d=>d.name).join(", ")+" / "+p.device.label
+              await (await import("../device/send")).sendReport(stages,outputs,citations,"archive",title)
+              setSent("Saved to Report history")
+            }catch{setError("Could not save to history. Download your PDF before leaving. Maximum size is 1.5 MB.")}
+          }
+          setDownloadOnly(!!e.downloadOnly);setStep(4);setReport(e.id||"");return;}
       }
       if(!ctrl.signal.aborted)failure("review");throw Error("Review interrupted.");
     }catch(e){setError(ctrl.signal.aborted?"Review stopped.":e instanceof Error?e.message:"Review unavailable.");setStep(-1);}

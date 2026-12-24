@@ -12,7 +12,11 @@ try{
  verified boolean default false,blocked boolean default false,token text,deadline timestamptz,
  session_id text,expires timestamptz,last_login timestamptz);
  create table if not exists axiom_private.portal_limits(k text primary key,n int,until_at timestamptz);
- revoke all on axiom_private.portal_accounts,axiom_private.portal_limits from public`)
+ create table if not exists axiom_private.portal_reports(
+ id serial primary key,account_id int not null references axiom_private.portal_accounts(id) on delete cascade,
+ title text not null,created timestamptz default now(),pdf bytea not null);
+ create index if not exists portal_reports_owner on axiom_private.portal_reports(account_id,id desc);
+ revoke all on axiom_private.portal_reports,axiom_private.portal_accounts,axiom_private.portal_limits from public`)
  console.log("Nhost tables ready")
  if(process.argv.includes("--publish-secrets")){
  const x=spawnSync(process.execPath,["node_modules/wrangler/bin/wrangler.js","secret","bulk"],{input:JSON.stringify({DB:process.env.NHOST_DATABASE_URL,FROM:email,PASS:password}),encoding:"utf8"})
