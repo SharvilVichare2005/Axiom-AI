@@ -1,0 +1,111 @@
+import pg from 'pg'
+import {mail} from './smtp.mjs'
+import {createHash,randomBytes} from 'node:crypto'
+import {Buffer} from 'node:buffer'
+const hash=x=>createHash("sha256").update(x).digest("hex")
+const random=()=>randomBytes(32).toString("hex")
+const json=(body,status=200,cookie)=>Response.json(body,{status,headers:{"Cache-Control":"no-store",...(cookie?{"Set-Cookie":"__Host-axiom="+cookie+"; Secure; Path=/; HttpOnly; SameSite=Lax; Max-Age=43200"}:{})}})
+const fail=(error,status=400)=>json({error},status)
+async function password(p,salt){
+ const key=await crypto.subtle.importKey("raw",Buffer.from(p),"PBKDF2",false,["deriveBits"])
+ return Buffer.from(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:Buffer.from(salt),iterations:100000},key,256)).toString("hex")
+}
+async function remote(input){
+ const u=new URL(input)
+ if(u.protocol!=="https:"||u.username||u.password||u.port||!/^([a-z0-9-]+\.)+[a-z]{2,}$/i.test(u.hostname)||/\.(local|internal|localhost|arpa|invalid|test|home|workers\.dev)$/.test(u.hostname))return fail("Use a public HTTPS page.")
+ const r=await fetch(u,{redirect:"manual",signal:AbortSignal.timeout(12000)})
+ const type=r.headers.get("content-type")||""
+ if(!r.ok||!r.body||!/^((text\/(plain|html))|application\/pdf)\b/i.test(type))return fail("Use the final direct link to a public HTML, text or PDF file.")
+ let size=0,blocks=[]
+ for await(const chunk of r.body){
+ if((size+=chunk.length)>5000000)return fail("Import limit is 5 MB.")
+ blocks.push(chunk)
+ }
+ if(type.includes("html")){
+ let value="",hidden=0
+ const page=new HTMLRewriter().on("script,style,noscript,svg,template,title",{element(e){hidden++;e.onEndTag(()=>hidden--)}}).on("*",{element(e){if(!hidden&&/^(p|br|li|h\d|div|tr|td)$/.test(e.tagName))value+="\n"}}).onDocument({text(t){if(!hidden)value+=t.text}}).transform(new Response(new Blob(blocks),{headers:{"content-type":type}}))
+ await page.arrayBuffer()
+ if(!value.trim())return fail("No readable text. Paste the agreement instead.")
+ blocks=[value.trim()]
+ }
+ return new Response(new Blob(blocks),{headers:{"Content-Type":type.includes("pdf")?"application/pdf":"text/plain","X-Content-Type-Options":"nosniff","Cache-Control":"no-store"}})
+}
+export default {async fetch(req,env,ctx){
+ const url=new URL(req.url),path=url.pathname.slice(5)
+ if(req.method==="GET"&&path.startsWith("models/")){
+ const resource=path.slice(7)
+ if(!/^(?:Qwen2\.5-(?:1\.5|7)B-Instruct|Qwen3\.5-4B)-q4f(?:16|32)_1-MLC\/resolve\/main\/(?:mlc-chat-config\.json|tokenizer(?:_config)?\.json|tokenizer\.model|vocab\.json|merges\.txt|(?:tensor|ndarray)-cache\.json|params_shard_\d+\.bin)$/.test(resource))return fail("Unknown model.",404)
+ const response=await fetch("https://huggingface.co/mlc-ai/"+resource,{redirect:"follow"})
+ if(!response.ok)return fail("Model file unavailable.",response.status)
+ return new Response(response.body,{headers:{"Content-Type":resource.endsWith(".json")?"application/json":"application/octet-stream","Cache-Control":"public, max-age=86400","X-Content-Type-Options":"nosniff"}})
+ }
+ if(!env.DB)return fail("Portal setup pending.",503)
+ if(req.method!=="POST"||req.headers.get("Origin")!==url.origin)return fail("Invalid request.",403)
+ const pdf=path==="report"
+ if(req.headers.get("content-type")!==(pdf?"application/pdf":"application/json")||!(Number(req.headers.get("content-length"))<=(pdf?1500000:8192)))return fail("Invalid request size.")
+ const db=new pg.Client({connectionString:env.DB,ssl:{rejectUnauthorized:true},connectionTimeoutMillis:8000})
+ const q=async(sql,...args)=>(await db.query(sql.replaceAll("@users","axiom_private.portal_accounts"),args)).rows
+ try{
+ const b=pdf?{}:await req.json()
+ const sid=hash(req.headers.get("Cookie")?.match(/(?:^|; )__Host-axiom=([a-f0-9]{64})(?:;|$)/)?.[1]||"")
+ await db.connect()
+ async function limit(k,n){
+ const rows=await q("insert into axiom_private.portal_limits as l values($1,1,now()+interval '1 hour') on conflict(k) do update set n=case when l.until_at<now() then 1 else l.n+1 end,until_at=case when l.until_at<now() then excluded.until_at else l.until_at end returning n",hash(k))
+ if(rows[0].n>n)throw new RangeError()
+ if(Math.random()<.02)await q("delete from axiom_private.portal_limits where until_at<now()")
+ }
+ if(["auth/register","auth/login","auth/verify-email","auth/resend-verification"].includes(path)){
+ await limit("auth"+req.headers.get("CF-Connecting-IP"),40)
+ const email=String(b.email||"").trim().toLowerCase(),slug=String(b.workspaceSlug||"").toLowerCase(),p=String(b.password||"")
+ const session=random()
+ let a
+ if(path==="auth/verify-email"){
+ ;[a]=await q("update @users set verified=true,token=null where token=$1 and deadline>now() and session_id=$2 and not blocked returning *",hash(String(b.token)),sid)
+ if(!a)return fail("Link expired or opened in another browser. Sign in again to request a new link.")
+ }else{
+ if(!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(email)||email.length>254||!/^[-a-z0-9]{2,48}$/.test(slug)||p.length<12||p.length>256)return fail("Check email, workspace ID and password (12-256 characters).")
+ const role=email===env.FROM.toLowerCase()?"admin":"member",portal=role==="admin"?"admin":"user"
+ if(b.portal!==portal)return json({requiredPortal:portal,error:"Please use the "+portal+" portal."},403)
+ await limit(email,15)
+ const pass=await password(p,email)
+ if(path==="auth/register"){
+ if(!/[a-z]/.test(p)||!/[A-Z]/.test(p)||!/[0-9]/.test(p)||!/[^a-zA-Z0-9]/.test(p))return fail("Include uppercase, lowercase, a number and a symbol.")
+ await q("insert into @users as a(email,slug,pass,role) values($1,$2,$3,$4) on conflict(email) do update set slug=excluded.slug,pass=excluded.pass,token=null,session_id=null where not a.verified and not a.blocked and (a.deadline is null or a.deadline<now())",email,slug,pass,role)
+ }
+ ;[a]=await q("select * from @users where email=$1 and slug=$2 and pass=$3 and not blocked",email,slug,pass)
+ if(!a)return fail("Check your credentials or contact the administrator.",401)
+ if(!a.verified){
+ await limit("send"+email,4);await limit("mail",80)
+ const token=random()
+ await q("update @users set token=$1,deadline=now()+interval '30 minutes',session_id=$2 where id=$3 and not verified",hash(token),hash(session),a.id)
+ await mail(env,email,url.origin+(portal==="admin"?"/admin":"/")+"#verify="+token)
+ return json({verificationRequired:true,user:{email,workspaceSlug:slug},portal,delivery:"smtp"},200,session)
+ }
+ }
+ await q("update @users set session_id=$1,expires=now()+interval '12 hours',last_login=now() where id=$2 and not blocked",hash(session),a.id)
+ return json({user:{email:a.email,id:a.id,workspaceSlug:a.slug,role:a.role}},200,session)
+ }
+ const [user]=await q('select id,email,slug as "workspaceSlug",role from @users where session_id=$1 and verified and not blocked and expires>now()',sid)
+ if(!user)return fail("Sign in again.",401)
+ if(path==="session")return json({user})
+ if(path==="logout"){await q("update @users set session_id=null where session_id=$1",sid);return json({ok:true},200,"deleted")}
+ if(path==="admin"&&user.role!=="admin")return fail("Administrator required.",403)
+ if(path==="admin"&&user.role==="admin"){
+ if(["block","unblock","logout"].includes(b.action))await q("update @users set session_id=null,blocked=case when $2='logout' then blocked else $2='block' end where id=$1 and role='member'",b.id,b.action)
+ return json(await q("select id,email,slug,verified,blocked,last_login from @users where role='member' order by id desc limit 500"))
+ }
+ if(path==="import"){await limit("url"+user.id,30);return await remote(b.url)}
+ if(pdf){
+ await limit("report"+user.id,6);await limit("mail",80)
+ const data=Buffer.from(await req.arrayBuffer())
+ if(data.subarray(0,5).toString()!=="%PDF-")return fail("Invalid PDF.")
+ await mail(env,user.email,null,data)
+ return json({ok:true})
+ }
+ return fail("Unknown action.",404)
+ }catch(e){
+ if(e instanceof RangeError)return fail("Try again later.",429)
+ console.log("Portal failure",e.name,e.code,/^SMTP \d+$/.test(e.message)?e.message:"")
+ return fail("Service unavailable. Try again shortly.",503)
+ }finally{ctx.waitUntil(db.end().catch(()=>{}))}
+}}

@@ -280,14 +280,83 @@ test("Personal review modes target different terms",async()=>{
 });
 
 import { runReview } from "./member-review.js";
-test("four agents pass findings forward and generate an evidence report",async()=>{
+import {checkFinding, explicitRisks} from "./evidence-check.js";
+
+test("four agents verify quotations, withhold rejected claims and flag omitted clauses",async()=>{
+  const quote="Payment due within seven days.";
   const prompts:string[]=[];
-  const report=await runReview("full",[{id:1,name:"Terms",text:"Payment due within seven days."}],async(_,prompt)=>{
+  const report=await runReview("full",[{id:1,name:"Terms",text:quote+" Late interest is 1% monthly."}],async(_,prompt)=>{
     prompts.push(prompt);
-    return "Result #"+prompts.length;
+    if(prompt.includes("Candidates:")) return '{"approved":[1]}';
+    if(prompts.length===7) return JSON.stringify({solutions:["Require payment within seven days","Payment deadline applies","Rejected claim"].map(proposedWording=>({proposedWording,verificationQuestion:"Who pays?",risk:"R1"}))});
+    const item={source:1,quote,finding:"Payment deadline applies",risk:""};
+    return JSON.stringify({findings:[item,{...item,finding:"Rejected claim"},{...item,quote:"Payment is optional."}]});
   },()=>{},new AbortController().signal);
-  assert.equal(prompts.length,4);
-  assert.match(prompts[3],/Result #3/);
-  assert.equal(report.highlights[3],"Result #4");
-  assert.match(report.sources[0],/Payment due within seven days/);
+  assert.equal(prompts.length,8);
+  assert.match(prompts[6],/Payment deadline applies/);
+  for(const section of report.sections){
+    assert.match(section,/1 source-linked findings .* 2 withheld/);
+    assert.doesNotMatch(section,/Rejected claim|optional/);
+  }
+  assert.match(report.sections[1],/Original text needing review.*Late interest is 1% monthly/s);
+  assert.match(report.sections[3],/R1 .*Proposed change/);
+});
+
+test("reject unsupported numbers, wrong source and unmatched remedies",()=>{
+  const quote="Interest is 1% per month.";
+  const sources=[{id:1,name:"Terms",start:0,documentId:1,text:quote}];
+  const item={source:1,quote,finding:"Confirm interest is 1% per month",risk:"R1"};
+  assert.ok(checkFinding(item,sources,3,[{...item,finding:"Interest expense"}]));
+  for(const change of [{finding:"Confirm interest is 1% annually"},{source:2},{risk:"R2"},{finding:"Confirm interest is 12% per month"}])
+    assert.equal(checkFinding({...item,...change},sources,3,[item]),false);
+});
+
+test("invalid model output fails closed and later batches remain visible",async()=>{
+  const text=("Ordinary payment terms. ".repeat(360))+"Final exception applies.";
+  const report=await runReview("full",[{id:1,name:"Terms",text}],async()=> "bad JSON",()=>{},new AbortController().signal);
+  assert.ok(report.sources.length>5);
+  assert.match(report.sections[1],/Final exception applies/);
+  assert.ok(report.sections.every(s=>s.includes("No findings passed")));
+});
+
+test("reject unsupported timing, compounding, currency and one-word solutions",()=>{
+  for(const [quote,finding] of [
+    ["Cedar Studio must transfer all source files.","Transfer upon termination."],
+    ["Interest is 1% per month on principal.","Interest is compounding."],
+    ["Payment is INR 500.","Payment is USD 500."],
+    ["Payment within 15 days.","Payment within 15 weeks."],
+  ]){
+    const source={id:1,name:"Test",start:0,documentId:1,text:quote};
+    const item={source:1,quote,finding,risk:"R1"};
+    assert.equal(checkFinding(item,[source],2,[]),false);
+    assert.equal(checkFinding({...item,finding:"Negotiate\n\nCheck: Is this a complete solution?"},[source],3,[item]),false);
+  }
+});
+
+test("explicit risks are grounded and exception language is not auto-classified",()=>{
+  const text="Late interest is 1% per month on outstanding principal. Buyer may terminate immediately without paying for completed work. Vendor must transfer all source files unless payment is disputed.";
+  const sources=[{id:1,name:"Terms",start:0,documentId:1,text}];
+  const risks=explicitRisks(sources);
+  assert.equal(risks.length,2);
+  assert.ok(risks.every(item=>checkFinding(item,sources,2,[])));
+});
+
+test("a heading before a termination clause does not duplicate the model risk",async()=>{
+  const quote="Buyer may terminate immediately without paying for completed work.";
+  const result=await runReview("full",[{id:1,name:"Terms",text:"Termination\\n"+quote}],async(_,prompt)=>{
+    if(prompt.includes("Candidates:")) return JSON.stringify({approved:[1,2]});
+    return JSON.stringify({findings:[{quote,source:1,risk:"",finding:"Buyer may end the agreement."}]});
+  },()=>{},new AbortController().signal);
+  assert.match(result.sections[2],/1 source-linked/);
+  assert.match(result.sections[2],/could lose payment/);
+  assert.match(result.sections[3],/R1 needs a manually reviewed solution/);
+});
+
+test("solutions cannot silently substitute a deadline, schedule or guarantee",()=>{
+  const quote="Payment is due within 15 days of invoice date.";
+  const source={id:1,name:"Terms",start:0,documentId:1,text:quote};
+  const risk={source:1,quote,finding:"Payment delay",risk:"R1"};
+  for(const finding of ["Require payment within five business days.","Pay via monthly invoices reflecting actual progress.","Transfer files after payment or a payment guarantee."]){
+    assert.equal(checkFinding({...risk,finding},[source],3,[risk]),false);
+  }
 });

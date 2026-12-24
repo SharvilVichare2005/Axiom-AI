@@ -326,11 +326,12 @@ function Workspace({ user, csrfToken, adminStart }: Session & { adminStart: bool
       setBusy(false);
     }
   }
-  async function upload(fileToUpload?: File, onReviewUpload?: (id:number)=>void) {
+  async function upload(fileToUpload?: File | string, onReviewUpload?: (id:number)=>void) {
     if (!fileToUpload || uploading) return;
     setUploading(true);
     const form = new FormData();
-    form.append("file", fileToUpload);
+    if(typeof fileToUpload==="string") form.append("url",fileToUpload);
+    else form.append("file", fileToUpload);
     try {
       const r = await api("/api/documents", { method: "POST", body: form });
       const d = await r.json();
@@ -340,7 +341,7 @@ function Workspace({ user, csrfToken, adminStart }: Session & { adminStart: bool
       setSelected(d.document.id);
       await loadWorkspace();
       if (canManage && page === "Overview" && !maProcess.isRunning) openReview(d.document.id);
-      notify("Document added to the vault");
+      notify(d.document.scanned ? "OCR processed "+d.document.scanned+" page(s). Check names and numbers." : "Document added to the vault");
     } catch (e) {
       notify(e instanceof Error ? e.message : "Upload failed");
     }

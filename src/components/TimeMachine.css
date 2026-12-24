@@ -1,0 +1,51 @@
+.twin .twin-map,.twin fieldset,.twin-summary {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:14px;
+  border:0;
+  margin:18px 0;
+  padding:0;
+  min-width:0;
+}
+.twin .twin-map {grid-template-columns:repeat(4,1fr)}
+.twin .twin-map button,.twin-summary div {
+  display:block;
+  padding:16px;
+  background:#eef6f1;
+  border:1px solid #dce5de;
+  border-radius:12px;
+  text-align:left;
+  color:#125848;
+}
+.twin .twin-map button[aria-pressed=true] {background:#126854;color:white}
+.twin small {display:block;opacity:.85}
+.twin blockquote {margin:16px 0;padding:4px 16px;border-left:3px solid #126854;line-height:1.6}
+.twin fieldset label {display:block;margin:12px 0;font-size:14px}
+.twin fieldset output {float:right;color:#126854;font-weight:700}
+.twin fieldset input {width:100%;margin-top:10px;accent-color:#126854;box-sizing:border-box}
+.twin input[type=number] {border:1px solid #cadcd3;padding:10px;border-radius:8px}
+.twin-summary {grid-template-columns:repeat(3,1fr)}
+.twin-summary div:first-child {background:#eef3ff;color:#304f94}
+.twin-summary b {display:block;font-size:clamp(18px,2.4cqw,30px);margin:6px 0}
+.twin ol {border-left:2px solid #acd8c8;list-style:disc;padding-left:20px;margin:16px}
+.twin li {padding:6px 0}
+.twin li::marker {color:#126854}
+.twin .mr-tools {flex-wrap:wrap}
+@container (max-width:650px) {
+  .twin .twin-map {grid-template-columns:repeat(2,1fr)}
+  .twin fieldset,.twin-summary {grid-template-columns:1fr}
+}
+.twin fieldset select {
+  display:block;
+  margin-top:10px;
+  width:100%;
+  padding:10px;
+  background:white;
+  color:inherit;
+  border:1px solid #cadcd3;
+  border-radius:8px;
+}
+.twin .payment-ledger {width:100%; border-collapse:collapse; margin:16px 0; font-variant-numeric:tabular-nums}
+.twin .payment-ledger :is(td,th) {padding:12px; text-align:right; border-bottom:1px solid #dce5de; white-space:nowrap}
+.twin .payment-ledger th {background:#eef6f1; color:#125848; font-size:13px}
+.twin .payment-ledger td:nth-child(5) {color:#126854; font-weight:700}

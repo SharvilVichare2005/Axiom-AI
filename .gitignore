@@ -42,6 +42,9 @@ chroma_db/
 # Environment variables
 .env
 .env.local
+.env.production
+*.age
+*.tar.gz
 .env.*.local
 
 # Node / Frontend
@@ -62,9 +65,14 @@ frontend/build/
 Thumbs.db
 
 dist-server/
+dist-device/
 tmp/
 output/
 *.tsbuildinfo
 *.enc
 nodesource-discovery.json
 *.pdf
+
+dist-connected/
+.wrangler/
+.dev.vars*

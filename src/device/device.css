@@ -1,0 +1,5 @@
+.device-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:4px 3% 10px;color:#33574e;flex:none}
+.device-bar button,.device-bar select{font:inherit;font-size:14px;color:#114b40;background:#f1faf6;border:1px solid #c8dfd7;padding:7px 11px;border-radius:10px;cursor:pointer}
+.device-bar small{flex:1 1 235px;overflow-wrap:anywhere;font-size:13px}
+@media(max-width:600px){.device-bar{gap:5px;padding:0 12px 5px}.device-bar small{font-size:12px}.device-bar select,.device-bar button{padding:6px 8px}}
+@media print{body:has(.print-review)>*:not(.print-review){display:none!important}.print-review{display:block!important;white-space:pre-wrap;color:#133c34;font:14px/1.55 sans-serif;overflow-wrap:anywhere}.print-review h2{break-before:page}.print-review h2:first-child{break-before:auto}}

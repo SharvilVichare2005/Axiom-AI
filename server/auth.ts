@@ -48,6 +48,7 @@ export interface AuthRequest extends Request {
 }
 
 export interface AuthOptions {
+  productionAccess?: { adminEmails: string[] };
   mailer: VerificationMailer;
   /** Secret is required to enable the one-time bootstrap route. */
   bootstrapSecret?: string;
@@ -539,8 +540,8 @@ export function mountAuthRoutes(
     const verified = db.transaction(() => {
       const now = nowSeconds();
       const row = db.prepare(
-        "UPDATE email_verifications SET verified_at=?,token_hash=NULL " +
-        "WHERE token_hash=? AND verified_at IS NULL AND sent_at>? " +
+        "UPDATE email_verifications SET verified_at=coalesce(verified_at,?),token_hash=NULL " +
+        "WHERE token_hash=? AND sent_at>? " +
         "AND user_id IN (SELECT id FROM users WHERE disabled_at IS NULL AND blocked_at IS NULL) RETURNING user_id"
       ).get(now, digest(value), now - verificationMinutes * 60) as { user_id: number } | undefined;
       if (!row) return;
@@ -616,6 +617,18 @@ export function mountAuthRoutes(
         const replacement = startVerification(row.userId);
         return deliver(res, user, replacement, portal);
       }
+      if (options.productionAccess && row.role !== "member") {
+        // Keep existing verification and sessions intact during this login.
+        const token = randomBytes(32).toString("base64url");
+        const now = nowSeconds();
+        const challenge = db.prepare(
+          "INSERT INTO email_verifications(user_id,token_hash,sent_at,verified_at) VALUES(?,?,?,?) " +
+          "ON CONFLICT(user_id) DO UPDATE SET token_hash=excluded.token_hash,sent_at=excluded.sent_at " +
+          "WHERE verified_at IS NOT NULL AND (token_hash IS NULL OR sent_at <= ?)"
+        ).run(row.userId,digest(token),now,now,now-60);
+        if (!challenge.changes) return res.status(429).json({error:"Check your inbox or retry in one minute."});
+        return deliver(res,{email:row.email,workspaceSlug:row.workspaceSlug,role:row.role},token,"admin");
+      }
       if (resending) return res.status(409).json({ error: "This account is already active. Sign in with your password." });
       return sendSession(res, newSession(row));
     },
@@ -674,6 +687,9 @@ export function mountAuthRoutes(
 
       const input = parsed.data;
       const signupRole: WorkspaceRole = input.portal === "admin" ? "admin" : "member";
+      if (signupRole==="admin" && options.productionAccess &&
+          !options.productionAccess.adminEmails.includes(input.email.toLowerCase()))
+        return res.status(403).json({error:"Administrator registration requires approval from the site operator."});
       if (input.workspaceSlug === "axiom-preview")
         return res.status(409).json({ error: "That workspace ID is reserved." });
       const passwordHash = await hashPassword(input.password);

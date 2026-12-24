@@ -1,3 +1,6 @@
+import { ClipboardPaste } from "lucide-react";
+import { TimeMachine } from "./TimeMachine";
+import { History } from "lucide-react";
 import { Orb } from "./Orb";
 import {failure} from "./FailureHelp";
 import { ClientReport } from "./ClientReport";
@@ -6,19 +9,20 @@ import { useEffect, useRef, useState } from "react";
 import { Maximize2, Minimize2, Building2, HardHat, ScanText, ArrowUp, Check, FileText, Files, GitCompareArrows, LoaderCircle, LogOut, Menu, MessageSquare, Paperclip, Plus, Search, ShieldAlert, Sparkles, Square, Trash2, X } from "lucide-react";
 import { Wordmark } from "./PortalAccess";
 import "./MemberChat.css";
-import { ReportStage } from "./ReportStage";
+import { ReportStage, needsReview } from "./ReportStage";
 
 import { tools, stages, type Mode } from "../../shared/reviews";
 import { readJsonLines } from "../../shared/ndjson";
 
 type Props = {
+  device?:{connected?:boolean;label:string;controls:(locked:boolean,attach:(id:number)=>void,review:boolean)=>React.ReactNode};
   api:(path:string,init?:RequestInit)=>Promise<Response>;
   email: string; demo: boolean; busy: boolean; uploading: boolean; loading: boolean; failed: boolean;
   docs: { id:number; name:string }[]; selected: number[]; select: (ids:number[]) => void;
   history: { id:string; title:string }[]; active:string;
   messages: { role:string; content:string; sources?: { label:string; excerpt?:string }[] }[];
   query: string; setQuery: (value:string)=>void; toast:string; ready?:boolean;
-  upload:(file:File,onReviewUpload?:(id:number)=>void)=>void; remove:(id:number)=>void; open:(id:string)=>void;
+  upload:(file:File | string,onReviewUpload?:(id:number)=>void)=>void; remove:(id:number)=>void; open:(id:string)=>void;
   reset:()=>void; retry:()=>void; logout:()=>void; send:(riskCheck:boolean, review?:string)=>void; stop:()=>void;
 };
 
@@ -56,13 +60,29 @@ export default function MemberChat(chat: Props) {
     window.addEventListener("keydown",restore);
     return ()=>window.removeEventListener("keydown",restore);
   },[expanded]);
-  const [mode,setMode]=useState<Mode>();
+  const [mode,setMode]=useState<Mode | "timeline">();
   const review=tools.find(t=>t.key===mode);
-  const [files,setFiles]=useState<Partial<Record<Mode,number[]>>>({});
+  const [files,setFiles]=useState<Partial<Record<Mode | "timeline",number[]>>>({});
   const selected=mode?(files[mode]||[]).filter(id=>chat.docs.some(d=>d.id===id)):chat.selected;
-  const select=(ids:number[])=>{ if(mode) setFiles(old=>({...old,[mode]:ids})); else chat.select(ids); };
+  const select=(ids:number[])=>{ if(mode==="timeline") ids=ids.slice(-1);
+    if(mode) setFiles(old=>({...old,[mode]:ids})); else chat.select(ids); };
   const p={...chat,selected,select};
   const [working,setWorking]=useState(false);
+  const pasteDialog = useRef<HTMLDialogElement>(null);
+  const [agreement,setAgreement] = useState("");
+  const [title,setTitle] = useState("");
+  const linkOnly = /^(?:https?:\/\/|www\.)\S+$/i.test(agreement.trim());
+  function attachAgreement() {
+    if (locked || !agreement.trim() || selected.length>=5) return;
+    const name = title.trim().replace(/[^\p{L}\p{N} _-]/gu,"").slice(0,100) || "Pasted agreement";
+    const document = linkOnly ? agreement.trim().replace(/^www[.]/i,"https://www.") : new File([agreement.trim()],name+".txt",{type:"text/plain"});
+    pasteDialog.current?.close();
+    p.upload(document,id=>{
+      select([...selected,id]);
+      setAgreement("");
+      setTitle("");
+    });
+  }
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const file = useRef<HTMLInputElement>(null);
@@ -76,6 +96,9 @@ export default function MemberChat(chat: Props) {
   },[p.messages]);
   const [saved,setSaved]=useState<{id:string;filename:string;created_at:string}[]>([]);
   const [archiveError,setArchiveError]=useState(false);
+  const pasteButton = <button disabled={locked || selected.length>=5} onClick={()=>pasteDialog.current?.showModal()}>
+    <ClipboardPaste size={16}/>{p.device&&!p.device.connected?"Paste text":"Paste text or URL"}
+  </button>;
   function library() {
     setArchiveError(false);
     void p.api("/api/member-review/reports").then(r=>{if(!r.ok)throw Error();return r.json()}).then(setSaved).catch(()=>setArchiveError(true));
@@ -104,6 +127,10 @@ export default function MemberChat(chat: Props) {
       <button disabled={locked} className={!mode?"active":""} onClick={()=>{setMode(undefined);setMenu(false);}}><Sparkles size={18}/>Axiom AI Chat</button>
       <h3>Document reviews</h3>
       {tools.map((t,i)=>{const Icon=icons[i];return <button key={t.key} disabled={locked} className={mode===t.key?"active":""} onClick={()=>{setMode(t.key);setMenu(false);}}><Icon size={18}/>{t.name}</button>})}
+      <h3>Intelligence</h3>
+      <button disabled={locked} className={mode==="timeline"?"active":""} onClick={()=>{setMode("timeline");setMenu(false);}}>
+        <History size={18}/>Legal Time Machine
+      </button>
       <hr/>
       <button className="mc-new" onClick={newChat} disabled={locked}><Plus size={18}/>New chat</button>
       <button onClick={library} disabled={locked}><Files size={18}/>My documents <small>{p.docs.length}</small></button>
@@ -113,13 +140,13 @@ export default function MemberChat(chat: Props) {
         {!p.history.length && <p>Your conversations will appear here.</p>}
       </nav>
       <footer><span>{p.email[0].toUpperCase()}</span><b title={p.email}>{p.email}</b>
-        <button title="Sign out" aria-label="Sign out" onClick={p.logout}><LogOut size={17}/></button>
+        <button title={p.device&&!p.device.connected?"Clear session":"Sign out"} aria-label={p.device&&!p.device.connected?"Clear session":"Sign out"} onClick={p.logout}><LogOut size={17}/></button>
       </footer>
     </aside>
     <main className={"mc-main"+(mode?" mc-review":"")+(chatting&&!mode?" chatting":"")}>
       <header><button className="mc-menu" aria-label="Open navigation" onClick={()=>setMenu(true)}><Menu size={19}/></button>
-        <Sparkles size={17}/>{review?.name || "Axiom AI Chat"}
-        <span>{p.demo ? "Shared demo · Sample files only" : p.ready===false ? "Document search" : mode?"4 agents":"Legal assistant"}</span>
+        <Sparkles size={17}/>{mode==="timeline"?"Legal Time Machine":review?.name || "Axiom AI Chat"}
+        <span>{p.device?.label ?? (p.demo ? "Shared demo · Sample files only" : p.ready===false ? "Document search" : mode==="timeline"?"Scenario lab":mode?"4 agents":"Legal assistant")}</span>
         {mode && <button className="mc-expand" aria-pressed={expanded}
           aria-label={expanded?"Restore sidebar":"Expand report"} title={expanded?"Restore sidebar (Esc)":"Expand report"}
           onClick={()=>setExpanded(value=>!value)}>
@@ -127,7 +154,20 @@ export default function MemberChat(chat: Props) {
           <b>{expanded?"Exit full screen":"Full screen"}</b>
         </button>}
       </header>
-      {review ? <ReviewPage key={review.key+":"+p.selected.join(",")} p={p} tool={review} locked={locked} working={working} setWorking={setWorking} library={library} upload={()=>file.current?.click()} toggle={toggle}/> : <>
+      {p.device?.controls(locked,id=>select([...selected,id]),!!mode)}
+      {mode==="timeline" ? <section className="mr twin">
+        <div className="mr-title"><div><small>AXIOM AI / INTELLIGENCE</small><h1>Legal Time Machine</h1>
+          <p>Trace a missed payment through your agreement and compare possible changes.</p></div><Blueprint index={2}/></div>
+        <div className="mr-panel">
+          <strong>{p.docs.find(d=>d.id===selected[0])?.name || "Choose one agreement"}</strong>
+          <div className="mr-tools">
+            <button disabled={locked} onClick={()=>file.current?.click()}><Paperclip size={16}/>{p.uploading?"Uploading...":"Upload"}</button>
+            {pasteButton}
+            <button disabled={locked} onClick={library}><Files size={16}/>My files</button>
+          </div>
+        </div>
+        {selected[0] && <TimeMachine key={selected[0]} id={selected[0]} api={p.api}/>}
+      </section> : review ? <ReviewPage key={review.key+":"+p.selected.join(",")} pasteButton={pasteButton} p={p} tool={review} locked={locked} working={working} setWorking={setWorking} library={library} upload={()=>file.current?.click()} toggle={toggle}/> : <>
       {chatting ? <div className="mc-thread" ref={thread}>
         {p.messages.map((m,i)=><article key={i} className={"mc-msg "+m.role}>
           {m.role==="assistant" && <b><Sparkles size={16}/> Axiom AI</b>}
@@ -150,6 +190,7 @@ export default function MemberChat(chat: Props) {
             onKeyDown={e=>{if(e.key==="Enter" && !e.shiftKey && !e.nativeEvent.isComposing){e.preventDefault();submit();}}}/>
           <div className="mc-tools">
             <button onClick={()=>file.current?.click()} disabled={locked || p.selected.length>=5}><Paperclip size={16}/>{p.uploading?"Uploading…":"Upload"}</button>
+            {pasteButton}
             <button onClick={library} disabled={locked}><Files size={16}/>My files{p.selected.length?" ("+p.selected.length+")":""}</button>
             <button className="mc-send" aria-label={p.busy?"Stop":needsFiles?"Choose files":"Send"} onClick={p.busy?p.stop:submit}
               disabled={!p.busy && (locked || !p.query.trim())}>{p.busy?<Square size={16}/>:<ArrowUp size={20}/>}</button>
@@ -163,11 +204,19 @@ export default function MemberChat(chat: Props) {
             if(p.selected.length<min) library();else input.current?.focus();
           }}><Icon size={16}/>{title}</button>)}</div>}
       </div>
-      </>}<small className="mc-note">Workspace admins can access files and reports. Encrypted records may sync to Nhost. Check answers against the originals.</small>
+      </>}<small className="mc-note">{p.device?.connected?"Files and chats clear on refresh. Imported URLs and emailed reports pass through the server.":p.device?"Files and chats stay in this tab. Refreshing clears them. Verify results against your agreement.":"Workspace admins can access files and reports. Encrypted records may sync to Nhost. Check answers against the originals."}</small>
       {p.toast && <div role="status" className="toast">{p.toast}</div>}
       <input type="file" hidden ref={file} accept=".pdf,.txt,.docx,.md" onChange={e=>{
         const f=e.target.files?.[0]; if(f) p.upload(f,mode?id=>select([...selected,id]):undefined);e.target.value="";
       }}/>
+      <dialog ref={pasteDialog} className="mc-library mc-paste" aria-label={p.device&&!p.device.connected?"Paste text":"Paste text or URL"}>
+        <header>{p.device&&!p.device.connected?"Paste text":"Paste text or URL"}<button aria-label="Close" onClick={()=>pasteDialog.current?.close()}><X size={18}/></button></header>
+        <p>{p.device&&!p.device.connected?"Paste agreement text. This device session cannot fetch remote pages.":"Paste a public HTTPS link or agreement text. Axiom saves the document in My documents."}</p>
+        {!linkOnly && <label><input aria-label="Document title" placeholder="Document title (optional)" value={title} onChange={e=>setTitle(e.target.value)}/></label>}
+        <textarea aria-label="Agreement text" placeholder={p.device&&!p.device.connected?"Paste agreement text":"https://... or paste your agreement"} value={agreement} onChange={e=>setAgreement(e.target.value)}/>
+        {linkOnly && (!p.device||p.device.connected) && <p>Public pages and direct file links only. For private pages, paste the agreement text.</p>}
+        <footer><button disabled={locked || !agreement.trim() || (!!p.device&&!p.device.connected&&linkOnly)} onClick={attachAgreement}>{linkOnly?"Import URL":"Save and attach"}</button></footer>
+      </dialog>
       <dialog ref={dialog} className="mc-library" aria-label="My documents" onClose={()=>input.current?.focus()}>
         <header>My documents<button aria-label="Close" onClick={()=>dialog.current?.close()}><X size={18}/></button></header>
         <label><Search size={16}/><input placeholder="Search my files" value={search} onChange={e=>setSearch(e.target.value)}/></label>
@@ -181,15 +230,16 @@ export default function MemberChat(chat: Props) {
         </div>)}
         {!matches.length && <p>{search?"No matching files.":"Upload a PDF, DOCX, TXT or Markdown file to get started."}</p>}</div>
         <footer><button onClick={()=>{dialog.current?.close();file.current?.click();}} disabled={locked||p.selected.length>=5}><Plus size={16}/>Upload</button>
-        <button onClick={()=>dialog.current?.close()}>Done · {p.selected.length}/5</button></footer>
+        <button onClick={()=>dialog.current?.close()}>Done · {p.selected.length}/{mode==="timeline"?1:5}</button></footer>
       </dialog>
     </main>
   </div>;
 }
 
 type ReviewEvent = {downloadOnly?:boolean;brief?:string;step?:number;index?:number;content?:string;sources?:string[];error?:string;done?:boolean;id?:string};
-function ReviewPage({p,tool,locked,working,setWorking,library,upload,toggle}:{
+function ReviewPage({pasteButton,p,tool,locked,working,setWorking,library,upload,toggle}:{
   p:Props;tool:typeof tools[number];locked:boolean;working:boolean;setWorking:(v:boolean)=>void;
+  pasteButton:React.ReactNode;
   library:()=>void;upload:()=>void;toggle:(id:number)=>void;
 }){
   const [step,setStep]=useState(-1);
@@ -226,15 +276,16 @@ function ReviewPage({p,tool,locked,working,setWorking,library,upload,toggle}:{
       <Blueprint index={tool.key==="construction"?1:tool.key==="acquisition"?0:2}/></div>
     <div className="mr-panel">
       <strong>{required===2?"Choose at least two documents":"Choose a document"}</strong>
-      <p>PDF, DOCX, TXT or Markdown · Up to 5 files</p>
+      <p>PDF (including English scans), DOCX, TXT or Markdown · Up to 5 files</p>
       <div className="mc-chips">{p.docs.filter(d=>p.selected.includes(d.id)).map(d=><button key={d.id} disabled={locked} onClick={()=>toggle(d.id)}><FileText size={14}/><span>{d.name}</span><X size={14}/></button>)}</div>
       <div className="mr-tools">
         <button disabled={locked||p.selected.length>=5} onClick={upload}><Paperclip size={16}/>{p.uploading?"Uploading…":"Upload"}</button>
+        {pasteButton}
         <button disabled={locked} onClick={library}><Files size={16}/>My files</button>
         {working&&step!==4?<button onClick={()=>request.current?.abort()}>Stop</button>:<button className="mr-run" disabled={locked||p.selected.length<required} onClick={run}><Sparkles size={16}/>{step===4?"Run again":"Start review"}</button>}
       </div>
     </div>
-    <p>Agents review selected excerpts. Check the original documents for missed terms.</p>
+    <p>{p.device?.label==="Evidence only"?"Manual checklist only. No AI validation or comparison.":"Each stage checks quotes against extracted text and runs an AI cross-check."} See Clause analysis for text needing review. Check the original for OCR errors.</p>
     <div className="reader-bar"><strong>Review results</strong><small role="status">{parts.length} of 4 complete</small>
       <button aria-pressed={all} onClick={()=>setAll(!all)}>{all?"Focused view":"Compare agents"}</button>
     </div>
@@ -242,7 +293,7 @@ function ReviewPage({p,tool,locked,working,setWorking,library,upload,toggle}:{
       {stages.map((name,i)=><button key={name} className={"tone-"+i} aria-pressed={!all&&focus===i}
         onClick={()=>{setFocus(i);setAll(false)}}>
         <span>0{i+1}</span><b>{name}</b>
-        <small>{parts[i]?<><Check size={13}/>Complete</>:step===i?<><LoaderCircle className="spin" size={13}/>Running</>:step<0?"Ready":"Waiting"}</small>
+        <small>{parts[i]?needsReview(parts[i])?"Needs review":<><Check size={13}/>Complete</>:step===i?<><LoaderCircle className="spin" size={13}/>Running</>:step<0?"Ready":"Waiting"}</small>
       </button>)}
     </nav>
     <div className={!all&&sources.length?"reader-body":""}>
@@ -257,7 +308,19 @@ function ReviewPage({p,tool,locked,working,setWorking,library,upload,toggle}:{
     </div>
     {step===4&&<div className="mr-panel">{report&&<FileDownload api={p.api} pdf path={"/api/member-review/pdf/"+report} label="Download PDF report"/>}{report?
       <ClientReport downloadOnly={downloadOnly} key={report} id={report} api={p.api} sender={p.email} working={working} setWorking={setWorking}/>:
-      <p>Email requires a verified personal account and configured SMTP.</p>}</div>}
+      p.device?<>{["Save PDF","Email client",...(p.device.connected?["Email PDF to me"]:[])].map(action=><button key={action} disabled={working} onClick={async()=>{
+        let recipient=p.email
+        if(action==="Email client"){
+          recipient=prompt("Client email for a draft with the full report and source excerpts. Review before sending.")?.trim()||""
+          if(!recipient)return
+          if(!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(recipient)){setError("Enter a valid client email.");return}
+        }
+        if(action==="Email PDF to me"&&!confirm("Send this report and source excerpts through Gmail to "+p.email+"?"))return
+        setWorking(true);setError("")
+        try{await (await import("../device/send")).sendReport(stages,parts,sources,action,recipient)}
+        catch{setError("Report export failed. Check your connection and try again.")}
+        finally{setWorking(false)}
+      }}>{action}</button>)}</>:<p>Email requires a verified personal account and configured SMTP.</p>}</div>}
     {error&&<p role="alert">{error}</p>}
   </section>;
 }

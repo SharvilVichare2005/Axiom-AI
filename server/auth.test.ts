@@ -365,3 +365,29 @@ test("auth sessions, stable CSRF, role checks, and single-use workspace invitati
   });
   assert.equal(afterLogout.status, 401);
 });
+test("production restricts admin registration and requires a fresh single-use email link on login",async t=>{
+  const db=new Database(":memory:");
+  initializeAuthSchema(db);
+  const app=express();
+  app.use(express.json());
+  const messages:VerificationMessage[]=[];
+  const user={email:"operator@example.test",workspaceName:"Pilot",workspaceSlug:"pilot",displayName:"Operator",password:"Secure123!Example",portal:"admin"};
+  mountAuthRoutes(app,db,{productionAccess:{adminEmails:[user.email]},secureCookies:true,
+    mailer:{mode:"smtp",origin:new URL("https://example.test"),async send(m){ messages.push(m); }}});
+  const server=app.listen(0,"127.0.0.1");
+  await new Promise<void>(resolve=>server.once("listening",resolve));
+  t.after(()=>{server.close();db.close();});
+  const address=server.address();
+  assert.ok(address && typeof address==="object");
+  const post=(route:string,body:unknown)=>fetch("http://127.0.0.1:"+address.port+"/api/auth/"+route,{
+    method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
+  assert.equal((await post("register",{...user,email:"other@example.test"})).status,403);
+  assert.equal((await post("register",user)).status,202);
+  assert.equal((await post("verify-email",{token:messages[0].token})).status,200);
+  const login=await post("login",{portal:user.portal,email:user.email,workspaceSlug:user.workspaceSlug,password:user.password});
+  assert.equal(login.status,202);
+  assert.equal(login.headers.get("set-cookie"),null);
+  const link={token:messages[1].token};
+  assert.match((await post("verify-email",link)).headers.get("set-cookie")||"",/Secure/);
+  assert.equal((await post("verify-email",link)).status,410);
+});

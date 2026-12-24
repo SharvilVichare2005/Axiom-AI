@@ -126,7 +126,7 @@ export default function PortalAccess({ onSession }: {
               <p>Account <strong>{email}</strong><br />Workspace ID <strong>{workspace}</strong></p>
               {preview ? <p>No email was sent. To enable delivery, run Setup Gmail.cmd on the server and request another link. For a local test, open the matching HTML file in <strong>data/mail-preview</strong> in your project folder.</p>
                 : <p>Open the verification link in your inbox. Check your spam folder if it hasn’t arrived.</p>}
-              <small>Links expire after 30 minutes. Only the newest link works.</small>
+              <small>{import.meta.env.MODE==="connected"?"Open in this same browser. ":""}Links expire after 30 minutes. Only the newest link works.</small>
               {sent && <div role="status">{preview ? "Preview saved." : "Verification email sent."}</div>}
               {showResend && <label>Password to resend
                 <span className="field"><LockKeyhole /><input required name="password" type="password" autoComplete="current-password" maxLength={256} placeholder="Enter your password" /></span>
@@ -202,6 +202,7 @@ export default function PortalAccess({ onSession }: {
             Switch to {redirect === "admin" ? "Admin" : "User"} portal <ArrowRight size={16}/>
           </button>}
           <button className="access-primary" disabled={busy}>{action}{busy ? <LoaderCircle className="spin" size={18} /> : <ArrowRight size={18} />}</button>
+
           {import.meta.env.DEV && login && <>
             <div className="or">or</div>
             <button type="button" className="access-demo" disabled={busy} onClick={() => void authenticate(true)}>

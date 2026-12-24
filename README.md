@@ -1,4 +1,34 @@
-# Axiom AI: Multi-Agent LangGraph Legal Contract Intelligence & M&A Risk Evaluation
+# AXIOMAI
+
+[Open the user portal](https://axiomai.sharvilvichare2704.workers.dev/) | [Admin sign-in](https://axiomai.sharvilvichare2704.workers.dev/admin)
+
+AXIOMAI helps reviewers trace contract risks back to the words of the agreement. The connected edition runs model inference in the browser. Cloudflare Workers handles sessions, public URL imports and email delivery. Nhost PostgreSQL stores portal accounts.
+
+![AXIOMAI sign-in page](docs/portal.png)
+
+## Review a contract
+
+1. Register with a workspace ID and open the newest verification link in the same browser within 30 minutes.
+2. Choose **Full review** and upload a PDF, DOCX, Markdown or text file. Check OCR output for scanned pages.
+3. Open **Compare agents** to inspect the overview, clause analysis, risk assessment and suggested changes. Match the citations to the original. The separate keyword checklist flags topics for inspection even when the model withholds a finding.
+4. Choose **Save PDF** or **Email PDF to me**. **Email client** downloads an unsent EML draft with the report attached. Open it in a compatible mail application and review the recipient and excerpts before sending. For webmail, attach the saved PDF manually.
+
+![Full review of a sample agreement](docs/review.png)
+
+## Before using the connected edition
+
+- Allow about 840 MB for the first Lite download. Auto favors Lite when browser storage is temporary. Larger models need more GPU memory and storage. Evidence-only mode performs no AI inference.
+- Files and chats are temporary. Save the report before refreshing. Emailing a report sends its contents through the mail provider. Public URL imports pass through the Worker.
+- A withheld finding or an empty list cannot establish that an agreement is safe. Check definitions, schedules, exceptions and cross-references with a qualified reviewer.
+- Admin registration is limited to the configured sender. Local development accounts are separate.
+
+## Build and test
+
+Use Node.js 24 and run `npm ci`, then `npm run build:connected`. The output directory is `dist-connected`. Use `node --import tsx --test server/device.test.ts server/langgraph.test.ts` for targeted tests. The Worker in `deploy/portal.mjs` requires private DB, FROM and PASS bindings and the portal tables in `deploy/cloud-setup.mts`. Never commit credentials or use production bindings for a local test.
+
+## Research and local server edition
+
+The following material describes the original research architecture. Its benchmarks do not measure the hosted WebGPU models.
 
 > **Deployment note:** The one-click demo and seeded research agreements are for local development only. Production mode disables demo sign-in and does not seed demo accounts or contracts. The benchmark figures below describe the project's research evaluation and should not be presented as independently verified production accuracy or service guarantees.
 

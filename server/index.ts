@@ -3,7 +3,7 @@ import cors from "cors";
 import multer from "multer";
 import Database from "better-sqlite3";
 import mammoth from "mammoth";
-import pdf from "pdf-parse";
+import { ImportError, readPdf, websiteDocument } from "./documentImport.js";
 import { z } from "zod";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
@@ -92,10 +92,11 @@ app.use(
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
-        scriptSrc: ["'self'"],
+        scriptSrc: ["'self'", "'wasm-unsafe-eval'"],
+        workerSrc: ["'self'", "blob:"],
         styleSrc: ["'self'", "'unsafe-inline'"],
         imgSrc: ["'self'", "data:"],
-        connectSrc: ["'self'"],
+        connectSrc: ["'self'", "https://huggingface.co", "https://*.huggingface.co", "https://*.hf.co", "https://raw.githubusercontent.com"],
         fontSrc: ["'self'", "data:"],
         objectSrc: ["'none'"],
         frameAncestors: ["'none'"],
@@ -121,6 +122,9 @@ mountAuthRoutes(app, db, {
   bootstrapSecret: config.BOOTSTRAP_SECRET,
   rateLimit: authRate,
   allowDemoSession: config.NODE_ENV !== "production",
+  productionAccess: config.NODE_ENV === "production" ? {
+    adminEmails: (process.env.ADMIN_SIGNUP_EMAILS || "").split(",").map(s=>s.trim().toLowerCase()).filter(Boolean)
+  } : undefined,
 });
 const sources = [
   {
@@ -277,7 +281,9 @@ app.post(
     let stored: string | undefined;
     let ext = "";
     try {
-      const f = req.file;
+      const f = req.file ?? (typeof req.body?.url==="string"
+        ? await websiteDocument(req.body.url,config.MAX_UPLOAD_MB*1024*1024) : undefined);
+      let scanned=0;
       if (!f)
         return res.status(400).json({ error: "Choose a document to upload." });
       ext = path.extname(f.originalname).toLowerCase();
@@ -292,7 +298,11 @@ app.post(
           });
       await scanUpload(f.buffer);
       let extracted = "";
-      if (ext === ".pdf") extracted = (await pdf(f.buffer)).text;
+      if (ext === ".pdf") {
+        const result = await readPdf(f.buffer);
+        extracted = result.text;
+        scanned = result.scanned;
+      }
       else if (ext === ".docx")
         extracted = (await mammoth.extractRawText({ buffer: f.buffer })).value;
       else extracted = f.buffer.toString("utf8");
@@ -306,7 +316,7 @@ app.post(
           .status(422)
           .json({
             error: ext === ".pdf"
-              ? "No readable text was extracted. This may be a scanned/image-only PDF; OCR is not enabled, so try a searchable PDF."
+              ? "No readable text was extracted. This may be a scanned/image-only PDF; Try a clearer English scan or searchable PDF."
               : "This document has no readable text. Check the file and try again with a document that contains text.",
           });
       stored = randomUUID() + ".axm";
@@ -344,10 +354,11 @@ app.post(
       res
         .status(201)
         .json({
-          document: { id: Number(info.lastInsertRowid), name, size: f.size },
+          document: { id: Number(info.lastInsertRowid), name, size: f.size, scanned },
         });
     } catch (e) {
       if (stored) await unlink(path.join(uploadDir, stored)).catch(() => {});
+      if (e instanceof ImportError) return res.status(422).json({error:e.message});
       const msg = e instanceof Error ? e.message : "";
       const scanner =
         msg.toLowerCase().includes("scanner") ||
@@ -436,7 +447,34 @@ app.post("/api/member-review/suggest",privateRoute,requireRole("member"),assista
   try{res.json(await draftReport(config,report.context));}
   catch{res.status(503).json({error:"The drafting model is unavailable. You can still edit the email yourself."});}
 });
+import { paymentTerms } from "./paymentTerms";
 const runningReviews = new Set<number>();
+app.get("/api/twin/:id", privateRoute, requireRole("member"), async (req: AuthRequest, res) => {
+  const { workspaceId, userId } = req.auth!;
+  const row = db.prepare("SELECT extracted_text FROM documents WHERE id=? AND workspace_id=? AND owner_id=?")
+    .get(req.params.id, workspaceId, userId) as { extracted_text: string } | undefined;
+  if (!row) return res.sendStatus(404);
+  const text = await decryptText(row.extracted_text);
+  const topics = [
+    /\b(invoice|payment|payable|fees?)\b/gi,
+    /\b(delay\w*|late|interest|penalt\w*|liquidated damages)\b/gi,
+    /\b(notice|remedy|cure|default|breach)\b/gi,
+    /\b(terminat\w*|expiration|expiry|cancel\w*)\b/gi,
+  ];
+  const evidence = topics.map(pattern => {
+    const passages = [];
+    let match;
+    while ((match = pattern.exec(text))) {
+      const start = Math.max(0, match.index - 110);
+      const end = Math.min(text.length, match.index + 240);
+      passages.push({ start, end, text: text.slice(start, end) });
+      pattern.lastIndex = end;
+      if (passages.length === 4) break;
+    }
+    return passages;
+  });
+  res.set("Cache-Control", "no-store").json({evidence, terms:paymentTerms(text)});
+});
 app.post("/api/member-review",privateRoute,requireRole("member"),async(req:AuthRequest,res)=>{
   const a=req.auth!;
   const input=z.object({mode:z.enum(["full","acquisition","construction","clash"]),ids:z.array(z.number().int().positive()).min(1).max(5)}).strict().safeParse(req.body);
@@ -459,11 +497,11 @@ app.post("/api/member-review",privateRoute,requireRole("member"),async(req:AuthR
   };
   try{
     const docs=await Promise.all(rows.map(async row=>({id:row.id,name:row.name,text:await decryptText(row.extracted_text)})));
-    const body=await runReview(mode,docs,async(system,content)=>{
+    const body=await runReview(mode,docs,async(system,content,format)=>{
       const r=await fetch(config.OLLAMA_BASE_URL+"/api/chat",{
         method:"POST",headers:{"content-type":"application/json"},
         signal:AbortSignal.any([controller.signal,AbortSignal.timeout(Math.max(180000,config.OLLAMA_TIMEOUT_MS))]),
-        body:JSON.stringify({model:process.env.OLLAMA_REVIEW_MODEL || config.OLLAMA_MODEL,stream:false,think:false,keep_alive:"15m",
+        body:JSON.stringify({format,model:process.env.OLLAMA_REVIEW_MODEL || config.OLLAMA_MODEL,stream:false,think:false,keep_alive:"15m",
           messages:[{role:"system",content:system},{role:"user",content}],
           options:{temperature:0.1,num_ctx:8192,num_predict:1100,num_gpu:config.OLLAMA_NUM_GPU}})
       });

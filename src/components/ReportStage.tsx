@@ -30,6 +30,10 @@ const components:Components = {
   h4:({children})=><h4>{labels(children)}</h4>,
 };
 
+export function needsReview(content:string){
+  return /^(?:0 source-linked|.*\b[1-9]\d* withheld or unreadable|### (?:Original text needing review|Unresolved risks))/m.test(content);
+}
+
 export const ReportStage = memo(function ReportStage({index,name,content,running,brief}:{
   index:number; name:string; content?:string; brief?:string; running:boolean;
 }){
@@ -40,7 +44,7 @@ export const ReportStage = memo(function ReportStage({index,name,content,running
       onClick={()=>setClosed(!closed)}>
       <span className="report-icon"><Icon size={21}/></span>
       <span className="report-name"><small>Agent 0{index+1}</small>{name}</span>
-      <span className="report-state">{content?<><Check size={14}/>Complete</>:running?<><LoaderCircle className="spin" size={14}/>Running</>:"Pending"}</span>
+      <span className="report-state" style={content && needsReview(content)?{color:"#92400e",background:"#fffbeb"}:undefined}>{content?needsReview(content)?<><ShieldAlert size={14}/>Needs review</>:<><Check size={14}/>Complete</>:running?<><LoaderCircle className="spin" size={14}/>Running</>:"Pending"}</span>
       {content&&<ChevronDown size={17} style={{transform:closed?"":"rotate(180deg)"}}/>}
     </button>
     {content&&!closed&&<div className="report-copy">

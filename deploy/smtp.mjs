@@ -1,0 +1,35 @@
+import {connect} from "cloudflare:sockets"
+import {Buffer} from "node:buffer"
+export async function mail(env,to,link,pdf){
+ const socket=connect({hostname:"smtp.gmail.com",port:465},{secureTransport:"on"})
+ const timeout=setTimeout(()=>socket.close().catch(()=>{}),18000)
+ const reader=socket.readable.getReader(),writer=socket.writable.getWriter()
+ const encode=s=>Buffer.from(s).toString("base64")
+ let pending=""
+ async function step(command,status){
+ if(command)await writer.write(Buffer.from(command+"\r\n"))
+ while(true){
+ while(!pending.includes("\r\n")){
+ const next=await reader.read()
+ if(next.done)throw Error("SMTP disconnected")
+ pending+=new TextDecoder().decode(next.value)
+ }
+ const i=pending.indexOf("\r\n"),line=pending.slice(0,i)
+ pending=pending.slice(i+2)
+ if(+line.slice(0,3)!==status)throw Error("SMTP "+Number(line.slice(0,3)))
+ if(line[3]!=="-")return
+ }
+ }
+ try{
+ await step("",220);await step("EHLO axiom.ai",250)
+ await step("AUTH LOGIN",334);await step(encode(env.FROM),334);await step(encode(env.PASS),235)
+ if(!to)return
+ await step("MAIL FROM:<"+env.FROM+">",250);await step("RCPT TO:<"+to+">",250);await step("DATA",354)
+ const boundary=crypto.randomUUID(),title=pdf?"Your contract review":"Verify your email"
+ const html='<div style="font:16px Arial;color:#124638;padding:30px;background:#eef7f3"><h2>Axiom AI</h2><h1>'+title+'</h1>'+(pdf?'Your PDF is attached. Check all findings against the original agreement.':'<a style="background:#104639;color:white;padding:12px;display:inline-block" href="'+link+'">Verify and open dashboard</a><p>Open in the same browser within 30 minutes. If you did not register, ignore this email.</p>')+'</div>'
+ const wrap=v=>encode(v).match(/.{1,76}/g).join("\r\n")
+ const lines=["From: Axiom AI <"+env.FROM+">","To: "+to,"Subject: Axiom AI - "+title,"MIME-Version: 1.0",'Content-Type: multipart/mixed; boundary="'+boundary+'"',"","--"+boundary,"Content-Type: text/html; charset=utf-8","Content-Transfer-Encoding: base64","",wrap(html)]
+ if(pdf)lines.push("--"+boundary,"Content-Type: application/pdf",'Content-Disposition: attachment; filename="Axiom-review.pdf"',"Content-Transfer-Encoding: base64","",wrap(pdf))
+ await step([...lines,"--"+boundary+"--","."].join("\r\n"),250)
+ }finally{clearTimeout(timeout);reader.releaseLock();writer.releaseLock();await socket.close().catch(()=>{})}
+}

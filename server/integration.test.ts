@@ -82,3 +82,18 @@ test("AI can draft text only and receives no customer information when troublesh
   await suggestRecovery(config,"review");
   assert.doesNotMatch(request,/fictional case|client@example/);
 });
+
+test("Partial payments reduce principal after each payment and preserve leap-year accrual", async () => {
+  const {paymentTerms} = await import("./paymentTerms");
+  const {paymentSchedule} = await import("../shared/calendarInterest");
+  const terms = paymentTerms("Invoice amount INR 120,000. Payment received on 31 January 2024: INR 25,000. Paid INR 20,000 on 10 December 2023. INR 30,000 paid on 31 December 2023. Paid INR 15,000 on 29 February 2024.");
+  assert.equal(terms.receiptDate, undefined);
+  assert.equal(terms.amount,120000);
+  const simulate = (date:string)=>paymentSchedule(120000,12,"yearly","2023-12-15",date,terms.payments);
+  const result = simulate("2024-02-29");
+  assert.deepEqual(result.rows.map(row=>row.remaining),[100000,70000,45000,30000]);
+  assert.deepEqual(result.rows.map(row=>row.days),[0,16,31,29]);
+  assert.equal(result.charge,1665.37);
+  assert.equal(simulate("2023-12-31").charge,526.03);
+  assert.equal(simulate("2024-03-01").charge,1675.21);
+});

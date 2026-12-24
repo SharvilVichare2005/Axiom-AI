@@ -1,0 +1,36 @@
+import {modelFor,type Profile} from "./modes";
+let worker:Worker|undefined;
+let busy=false;
+export function release(){worker?.terminate();worker=undefined}
+export function generate(profile:Profile,system:string,input:string,signal:AbortSignal,status:(s:string)=>void,schema?:object):Promise<string>{
+  signal.throwIfAborted();
+  if(busy) throw Error("Wait for the current analysis to finish.");
+  const model=modelFor(profile,!!schema);
+  const w=worker??=new Worker(new URL("./model.worker.ts",import.meta.url),{type:"module"});
+  busy=true;
+  return new Promise<string>((resolve,reject)=>{
+    const stop=()=>{cleanup();release();reject(new Error("Analysis stopped."))};
+
+    const timer=setTimeout(()=>{cleanup();release();reject(Error("Model loading timed out. Check your connection or choose Lite."))},900000);
+    const cleanup=()=>{clearTimeout(timer);signal.removeEventListener("abort",stop);busy=false;w.onmessage=null;w.onerror=null};
+    const fail=(message:string)=>{cleanup();release();reject(Error("On-device AI unavailable. Try Lite or evidence only. "+message.slice(0,160)))};
+    w.onerror=e=>fail(e.message||"Check browser GPU support.");
+    w.onmessage=({data})=>{
+      if(data.progress){status(data.progress);return}
+      if(data.error){
+        if(profile.onLite&&profile.tier!=="Lite"&&!signal.aborted&&/quota|cache|download|fetch|memory|allocation|buffer size/i.test(data.error)){
+          cleanup();release();
+          profile.tier="Lite";
+          profile.onLite();
+          resolve(generate(profile,system,input,signal,s=>status("Switched to Lite - "+s),schema));
+          return;
+        }
+        fail(data.error);return
+      }
+      cleanup();resolve(data.answer);
+    };
+    signal.addEventListener("abort",stop,{once:true});
+    status("Preparing "+model.split("-q4")[0]+"...");
+    w.postMessage({model,system,input,schema});
+  });
+}
