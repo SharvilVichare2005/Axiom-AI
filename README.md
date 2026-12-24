@@ -11,7 +11,7 @@ AXIOMAI helps reviewers trace contract risks back to the words of the agreement.
 1. Register with a workspace ID and open the newest verification link in the same browser within 30 minutes.
 2. Choose **Full review** and upload a PDF, DOCX, Markdown or text file. Check OCR output for scanned pages.
 3. Open **Compare agents** to inspect the overview, clause analysis, risk assessment and suggested changes. Match the citations to the original. The separate keyword checklist flags topics for inspection even when the model withholds a finding.
-4. Choose **Save PDF** or **Email PDF to me**. **Email client** downloads an unsent EML draft with the report attached. Open it in a compatible mail application and review the recipient and excerpts before sending. For webmail, attach the saved PDF manually.
+4. Choose **Save PDF** or **Email PDF to me**. **Email client** opens a form for the recipient and message. Check the address and source excerpts before choosing **Send PDF**. Axiom sends the attachment directly and identifies the signed-in sender.
 
 ![Full review of a sample agreement](docs/review.png)
 

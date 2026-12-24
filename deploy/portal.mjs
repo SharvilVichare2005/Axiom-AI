@@ -99,7 +99,15 @@ export default {async fetch(req,env,ctx){
  await limit("report"+user.id,6);await limit("mail",80)
  const data=Buffer.from(await req.arrayBuffer())
  if(data.subarray(0,5).toString()!=="%PDF-")return fail("Invalid PDF.")
- await mail(env,user.email,null,data)
+ const recipient=req.headers.get("X-Client-Email")
+ if(recipient!==null){
+ if(recipient.length>254||!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(recipient))return fail("Invalid recipient.")
+ const note=Buffer.from(req.headers.get("X-Client-Message")||"","base64").toString("utf8").trim()
+ if(!note||note.length>1000)return fail("Invalid message.")
+ await limit("client-ip"+req.headers.get("CF-Connecting-IP"),10)
+ await limit("client-to"+recipient.toLowerCase(),4)
+ await mail(env,recipient,null,data,{sender:user.email,note})
+ }else await mail(env,user.email,null,data)
  return json({ok:true})
  }
  return fail("Unknown action.",404)

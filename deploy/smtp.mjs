@@ -1,6 +1,6 @@
 import {connect} from "cloudflare:sockets"
 import {Buffer} from "node:buffer"
-export async function mail(env,to,link,pdf){
+export async function mail(env,to,link,pdf,client){
  const socket=connect({hostname:"smtp.gmail.com",port:465},{secureTransport:"on"})
  const timeout=setTimeout(()=>socket.close().catch(()=>{}),18000)
  const reader=socket.readable.getReader(),writer=socket.writable.getWriter()
@@ -26,7 +26,9 @@ export async function mail(env,to,link,pdf){
  if(!to)return
  await step("MAIL FROM:<"+env.FROM+">",250);await step("RCPT TO:<"+to+">",250);await step("DATA",354)
  const boundary=crypto.randomUUID(),title=pdf?"Your contract review":"Verify your email"
- const html='<div style="font:16px Arial;color:#124638;padding:30px;background:#eef7f3"><h2>Axiom AI</h2><h1>'+title+'</h1>'+(pdf?'Your PDF is attached. Check all findings against the original agreement.':'<a style="background:#104639;color:white;padding:12px;display:inline-block" href="'+link+'">Verify and open dashboard</a><p>Open in the same browser within 30 minutes. If you did not register, ignore this email.</p>')+'</div>'
+ const escape=t=>t.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")
+ const message=client?'<p>Shared by '+escape(client.sender)+'</p><p style="white-space:pre-wrap">'+escape(client.note)+'</p>':""
+ const html='<div style="font:16px Arial;color:#124638;padding:30px;background:#eef7f3"><h2>Axiom AI</h2><h1>'+title+'</h1>'+(pdf?message+'Your PDF is attached. Check all findings against the original agreement.':'<a style="background:#104639;color:white;padding:12px;display:inline-block" href="'+link+'">Verify and open dashboard</a><p>Open in the same browser within 30 minutes. If you did not register, ignore this email.</p>')+'</div>'
  const wrap=v=>encode(v).match(/.{1,76}/g).join("\r\n")
  const lines=["From: Axiom AI <"+env.FROM+">","To: "+to,"Subject: Axiom AI - "+title,"MIME-Version: 1.0",'Content-Type: multipart/mixed; boundary="'+boundary+'"',"","--"+boundary,"Content-Type: text/html; charset=utf-8","Content-Transfer-Encoding: base64","",wrap(html)]
  if(pdf)lines.push("--"+boundary,"Content-Type: application/pdf",'Content-Disposition: attachment; filename="Axiom-review.pdf"',"Content-Transfer-Encoding: base64","",wrap(pdf))

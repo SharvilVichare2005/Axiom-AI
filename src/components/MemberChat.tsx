@@ -246,6 +246,9 @@ function ReviewPage({pasteButton,p,tool,locked,working,setWorking,library,upload
   const [focus,setFocus]=useState(0);
   const [all,setAll]=useState(false);
   const [briefs,setBriefs]=useState<string[]>([]);
+  const client=useRef<HTMLDialogElement>(null)
+  const [mailError,setMailError]=useState("")
+  const [sent,setSent]=useState("")
   const [parts,setParts]=useState<string[]>([]);
   const [sources,setSources]=useState<string[]>([]);
   const [error,setError]=useState("");
@@ -256,7 +259,7 @@ function ReviewPage({pasteButton,p,tool,locked,working,setWorking,library,upload
   async function run(){
     const ctrl=new AbortController();
     request.current=ctrl;
-    setWorking(true);setFocus(0);setBriefs([]);setParts([]);setStep(0);setSources([]);setError("");setReport("");
+    setSent("");setWorking(true);setFocus(0);setBriefs([]);setParts([]);setStep(0);setSources([]);setError("");setReport("");
     try{
       const r=await p.api("/api/member-review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:tool.key,ids:p.selected}),signal:ctrl.signal});
       if(!r.ok) throw Error((await r.json()).error);
@@ -308,19 +311,37 @@ function ReviewPage({pasteButton,p,tool,locked,working,setWorking,library,upload
     </div>
     {step===4&&<div className="mr-panel">{report&&<FileDownload api={p.api} pdf path={"/api/member-review/pdf/"+report} label="Download PDF report"/>}{report?
       <ClientReport downloadOnly={downloadOnly} key={report} id={report} api={p.api} sender={p.email} working={working} setWorking={setWorking}/>:
-      p.device?<>{["Save PDF","Email client",...(p.device.connected?["Email PDF to me"]:[])].map(action=><button key={action} disabled={working} onClick={async()=>{
-        let recipient=p.email
-        if(action==="Email client"){
-          recipient=prompt("Client email for a draft with the full report and source excerpts. Review before sending.")?.trim()||""
-          if(!recipient)return
-          if(!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(recipient)){setError("Enter a valid client email.");return}
-        }
+      p.device?<>{["Save PDF",...(p.device.connected?["Email client","Email PDF to me"]:[])].map(action=><button key={action} disabled={working} onClick={async()=>{
+        const recipient=p.email
+        if(action==="Email client"){setMailError("");setSent("");client.current?.showModal();return}
         if(action==="Email PDF to me"&&!confirm("Send this report and source excerpts through Gmail to "+p.email+"?"))return
         setWorking(true);setError("")
         try{await (await import("../device/send")).sendReport(stages,parts,sources,action,recipient)}
         catch{setError("Report export failed. Check your connection and try again.")}
         finally{setWorking(false)}
       }}>{action}</button>)}</>:<p>Email requires a verified personal account and configured SMTP.</p>}</div>}
+    {sent&&<p role="status">{sent}</p>}
+    {p.device?.connected&&<dialog className="mc-library mc-paste" aria-label="Email client" ref={client} onCancel={e=>{if(working)e.preventDefault()}}>
+      <form style={{display:"grid",gap:16}} onSubmit={async e=>{
+        e.preventDefault()
+        const form=e.currentTarget,fields=new FormData(form)
+        const to=String(fields.get("recipient")).trim(),note=String(fields.get("message")).trim()
+        if(!note){setMailError("Enter a message.");return}
+        setWorking(true);setMailError("")
+        try{
+          await (await import("../device/send")).sendReport(stages,parts,sources,"Email client",to,note)
+          setSent("Report sent to "+to);form.reset();client.current?.close()
+        }catch(err){setMailError(err instanceof Error?err.message:"Could not send the report.")}
+        finally{setWorking(false)}
+      }}>
+        <header>Email client</header>
+        <label>Client email<input name="recipient" type="email" required maxLength={254} disabled={working} placeholder="client@example.com"/></label>
+        <label>Message<textarea name="message" required maxLength={1000} disabled={working} style={{height:130}} placeholder="Add a message for your client"/></label>
+        <p><FileText size={16}/> Axiom-review.pdf includes the full review and source excerpts. Your email address will be visible to the recipient.</p>
+        {mailError&&<p role="alert">{mailError}</p>}
+        <footer><button type="button" disabled={working} onClick={()=>client.current?.close()}>Cancel</button><button disabled={working}>{working?"Sending...":"Send PDF"}</button></footer>
+      </form>
+    </dialog>}
     {error&&<p role="alert">{error}</p>}
   </section>;
 }
