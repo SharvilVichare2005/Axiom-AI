@@ -20,7 +20,7 @@ AXIOMAI helps reviewers trace contract risks back to the words of the agreement.
 - Allow about 840 MB for the first Lite download. Auto favors Lite when browser storage is temporary. Larger models need more GPU memory and storage. Evidence-only mode performs no AI inference.
 - New completed PDFs up to 1.5 MB are stored with source excerpts in Nhost. Open **Report history** to download, resend or permanently delete a report. Original uploads and chats are temporary. Emailing a report sends its contents through the mail provider. Public URL imports pass through the Worker.
 - A withheld finding or an empty list cannot establish that an agreement is safe. Check definitions, schedules, exceptions and cross-references with a qualified reviewer.
-- Admin registration is limited to the configured sender. Local development accounts are separate.
+- The configured sender is the owner. Under Administrator access, the owner can email a one-time 24-hour invitation, cancel it, or revoke admin access. Invited administrators can manage users but cannot manage other administrators. Local development accounts are separate.
 
 ## Build and test
 

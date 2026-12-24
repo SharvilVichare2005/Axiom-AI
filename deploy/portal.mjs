@@ -54,6 +54,23 @@ export default {async fetch(req,env,ctx){
  if(rows[0].n>n)throw new RangeError()
  if(Math.random()<.02)await q("delete from axiom_private.portal_limits where until_at<now()")
  }
+ const owner=env.FROM.toLowerCase()
+ if(path==="join-admin"){
+ await limit("join"+req.headers.get("CF-Connecting-IP"),20)
+ const slug=String(b.slug||"").toLowerCase(),p=String(b.password||"")
+ if(!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)||slug.length<2||slug.length>48||p.length<12||p.length>256)return fail("Check workspace ID and password.")
+ const session=random()
+ await q("begin")
+ try{
+ const [invite]=await q("delete from axiom_private.admin_invites where digest=$1 and expires>now() returning email",hash(String(b.token)))
+ if(!invite||invite.email===owner){await q("rollback");return fail("Invitation expired, cancelled or already used.")}
+ const pass=await password(p,invite.email)
+ const [accepted]=await q("insert into @users as a(email,slug,role,pass,verified,session_id,expires,last_login) values($1,$2,'admin',$3,true,$4,now()+interval '12 hours',now()) on conflict(email) do update set role='admin',verified=true,token=null,session_id=excluded.session_id,expires=excluded.expires,last_login=now(),slug=excluded.slug,pass=excluded.pass where a.role='member' and not a.blocked and (not a.verified or (a.slug=excluded.slug and a.pass=excluded.pass)) returning id",invite.email,slug,pass,hash(session))
+ if(!accepted){await q("rollback");return fail("Use your existing workspace ID and password, or contact the owner.")}
+ await q("commit")
+ return json({ok:true},200,session)
+ }catch(e){await q("rollback");throw e}
+ }
  if(["auth/register","auth/login","auth/verify-email","auth/resend-verification"].includes(path)){
  await limit("auth"+req.headers.get("CF-Connecting-IP"),40)
  const email=String(b.email||"").trim().toLowerCase(),slug=String(b.workspaceSlug||"").toLowerCase(),p=String(b.password||"")
@@ -64,7 +81,7 @@ export default {async fetch(req,env,ctx){
  if(!a)return fail("Link expired or opened in another browser. Sign in again to request a new link.")
  }else{
  if(!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(email)||email.length>254||!/^[-a-z0-9]{2,48}$/.test(slug)||p.length<12||p.length>256)return fail("Check email, workspace ID and password (12-256 characters).")
- const role=email===env.FROM.toLowerCase()?"admin":"member",portal=role==="admin"?"admin":"user"
+ const role=email===owner?"admin":(await q("select role from @users where email=$1",email))[0]?.role||"member",portal=role==="admin"?"admin":"user"
  if(b.portal!==portal)return json({requiredPortal:portal,error:"Please use the "+portal+" portal."},403)
  await limit(email,15)
  const pass=await password(p,email)
@@ -83,10 +100,30 @@ export default {async fetch(req,env,ctx){
  }
  }
  await q("update @users set session_id=$1,expires=now()+interval '12 hours',last_login=now() where id=$2 and not blocked",hash(session),a.id)
- return json({user:{email:a.email,id:a.id,workspaceSlug:a.slug,role:a.role}},200,session)
+ return json({user:{email:a.email,id:a.id,workspaceSlug:a.slug,role:a.role,isOwner:a.email===owner&&a.role==="admin"}},200,session)
  }
  const [user]=await q('select id,email,slug as "workspaceSlug",role from @users where session_id=$1 and verified and not blocked and expires>now()',sid)
  if(!user)return fail("Sign in again.",401)
+ user.isOwner=user.email===owner&&user.role==="admin"
+ if(path==="team"){
+ if(!user.isOwner)return fail("Owner access required.",403)
+ const email=String(b.email||"").trim().toLowerCase()
+ if(b.action){
+ if(email===owner||email.length>254||!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(email))return fail("Enter a different, valid email address.")
+ if(b.action==="invite"){
+ await limit("admin-invites",10);await limit("mail",80)
+ if((await q("select id from @users where email=$1 and (role='admin' or blocked)",email)).length)return fail("Already an administrator or blocked.")
+ const token=random()
+ await q("insert into axiom_private.admin_invites values($1,$2,now()+interval '24 hours') on conflict(email) do update set digest=excluded.digest,expires=excluded.expires",email,hash(token))
+ try{await mail(env,email,url.origin+"/admin#adminInvite="+token,null,null,true)}
+ catch(e){await q("delete from axiom_private.admin_invites where digest=$1",hash(token));throw e}
+ }else if(b.action==="remove"){
+ await q("with cancelled as (delete from axiom_private.admin_invites where email=$1 returning email) update @users set role='member',session_id=null,expires=null,token=null where email=$1 and role='admin'",email)
+ }else if(b.action==="cancel")await q("delete from axiom_private.admin_invites where email=$1",email)
+ else return fail("Unknown action.")
+ }
+ return json(await q("select email,false as pending from @users where role='admin' and email<>$1 union all select email,true from axiom_private.admin_invites where expires>now() and email<>$1 order by email",owner))
+ }
  if(path==="session")return json({user})
  if(path==="logout"){await q("update @users set session_id=null where session_id=$1",sid);return json({ok:true},200,"deleted")}
  if(path==="admin"&&user.role!=="admin")return fail("Administrator required.",403)

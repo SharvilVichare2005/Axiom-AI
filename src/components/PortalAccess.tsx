@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 
 export type Session = {
-  user: { id: number; workspaceSlug: string; email: string; role: "owner" | "admin" | "member" };
+  user: { isOwner?:boolean; id: number; workspaceSlug: string; email: string; role: "owner" | "admin" | "member" };
   csrfToken: string;
 };
 
