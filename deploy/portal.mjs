@@ -77,8 +77,18 @@ export default {async fetch(req,env,ctx){
  const session=random()
  let a
  if(path==="auth/verify-email"){
- ;[a]=await q("update @users set verified=true,token=null where token=$1 and deadline>now() and session_id=$2 and not blocked returning *",hash(String(b.token)),sid)
- if(!a)return fail("Link expired or opened in another browser. Sign in again to request a new link.")
+ const digest=hash(String(b.token))
+ const expired="This link expired or was already used. Go back to sign in to request a new link."
+ const [pending]=await q("select email,session_id from @users where token=$1 and deadline>now() and not verified and not blocked",digest)
+ if(!pending)return fail(expired)
+ let proof=null
+ if(pending.session_id!==sid){
+   if(!p||p.length>256)return json({needsPassword:true,error:"You opened the link in a different browser. Confirm your Axiom password to continue."},403)
+   await limit("verify"+digest,8)
+   proof=await password(p,pending.email)
+ }
+ ;[a]=await q("update @users set verified=true,token=null,session_id=$4,expires=now()+interval '12 hours',last_login=now() where token=$1 and deadline>now() and not verified and not blocked and (session_id=$2 or pass=$3) returning *",digest,sid,proof,hash(session))
+ if(!a)return json({needsPassword:true,error:"Check your password and use the newest verification link."},403)
  }else{
  if(!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(email)||email.length>254||!/^[-a-z0-9]{2,48}$/.test(slug)||p.length<12||p.length>256)return fail("Check email, workspace ID and password (12-256 characters).")
  const role=email===owner?"admin":(await q("select role from @users where email=$1",email))[0]?.role||"member",portal=role==="admin"?"admin":"user"
@@ -99,7 +109,7 @@ export default {async fetch(req,env,ctx){
  return json({verificationRequired:true,user:{email,workspaceSlug:slug},portal,delivery:"smtp"},200,session)
  }
  }
- await q("update @users set session_id=$1,expires=now()+interval '12 hours',last_login=now() where id=$2 and not blocked",hash(session),a.id)
+ if(path!=="auth/verify-email")await q("update @users set session_id=$1,expires=now()+interval '12 hours',last_login=now() where id=$2 and not blocked",hash(session),a.id)
  return json({user:{email:a.email,id:a.id,workspaceSlug:a.slug,role:a.role,isOwner:a.email===owner&&a.role==="admin"}},200,session)
  }
  const [user]=await q('select id,email,slug as "workspaceSlug",role from @users where session_id=$1 and verified and not blocked and expires>now()',sid)

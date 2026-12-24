@@ -24,6 +24,7 @@ export default function PortalAccess({ onSession }: {
   const [preview, setPreview] = useState(false);
   const [sent, setSent] = useState(false);
   const [showResend, setShowResend] = useState(false);
+  const [needsPassword,requirePassword]=useState(false);
   const verifying = mode === "verify";
   const pending = mode === "pending";
   const [admin, setAdmin] = useState(location.pathname === "/admin");
@@ -51,7 +52,7 @@ export default function PortalAccess({ onSession }: {
     const fields = form ? Object.fromEntries(new FormData(form)) : {};
     const portal = admin ? "admin" : "user";
     const body = demo ? { portal }
-      : verifying ? { token: invitation.get("verify") }
+      : verifying ? { ...fields, token: invitation.get("verify") }
       : joining ? { ...fields, token: invitation.get("invite") }
       : pending ? { ...fields, portal, workspaceSlug: workspace, email }
       : { ...fields, portal };
@@ -64,6 +65,7 @@ export default function PortalAccess({ onSession }: {
         body: JSON.stringify(body),
       });
       const data = await response.json().catch(() => ({}));
+      if(verifying)requirePassword(!!data.needsPassword);
       if (data.verificationRequired) {
         setEmail(data.user.email);
         setWorkspace(data.user.workspaceSlug);
@@ -121,23 +123,24 @@ export default function PortalAccess({ onSession }: {
           {verifying || pending ? <>
             <div className="mail-emblem">{verifying ? <ShieldCheck /> : <Mail />}</div>
             <span className="eyebrow">{admin ? "Admin" : "User"} portal</span>
-            <h1>{verifying ? error ? "Could not sign in" : "Signing you in" : preview ? "Local email preview" : "Check your email"}</h1>
+            <h1>{verifying ? needsPassword ? "Confirm your password" : error ? "Could not sign in" : "Signing you in" : preview ? "Local email preview" : "Check your email"}</h1>
             {verifying ? !error && <p role="status"><LoaderCircle className="spin" size={16} /> Verifying your email and opening your dashboard…</p> : <>
               <p>Account <strong>{email}</strong><br />Workspace ID <strong>{workspace}</strong></p>
               {preview ? <p>No email was sent. To enable delivery, run Setup Gmail.cmd on the server and request another link. For a local test, open the matching HTML file in <strong>data/mail-preview</strong> in your project folder.</p>
                 : <p>Open the verification link in your inbox. Check your spam folder if it hasn’t arrived.</p>}
-              <small>{import.meta.env.MODE==="connected"?"Open in this same browser. ":""}Links expire after 30 minutes. Only the newest link works.</small>
+              <small>{import.meta.env.MODE==="connected"?"Another browser will ask for your password. ":""}Links expire after 30 minutes. Only the newest link works.</small>
               {sent && <div role="status">{preview ? "Preview saved." : "Verification email sent."}</div>}
               {showResend && <label>Password to resend
                 <span className="field"><LockKeyhole /><input required name="password" type="password" autoComplete="current-password" maxLength={256} placeholder="Enter your password" /></span>
               </label>}
             </>}
             {error && <div role="alert">{error}</div>}
+            {verifying && needsPassword && <label>Axiom password<span className="field"><LockKeyhole/><input required name="password" type="password" autoComplete="current-password" maxLength={256} placeholder="Enter your Axiom password"/></span></label>}
             {verifying && !error ? null : pending && !showResend ? <button className="access-primary" type="button" onClick={() => {
               setSent(false);
               setShowResend(true);
             }}>Request another link</button> : <button className="access-primary" disabled={busy}>
-              {verifying ? "Retry verification" : "Resend verification link"}
+              {verifying ? needsPassword ? "Verify and sign in" : "Retry verification" : "Resend verification link"}
               {busy ? <LoaderCircle className="spin" size={18} /> : <ArrowRight size={18} />}
             </button>}
             <div className="access-switch">
