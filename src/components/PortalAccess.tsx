@@ -156,10 +156,7 @@ export default function PortalAccess({ onSession }: {
             : joining ? "Set up your account for " + workspace + " and verify your email." : admin
               ? "Create a new team workspace. Verify your email to open the admin dashboard."
               : "Create a personal workspace. Verify your email to start chatting with your documents."}</p>
-          {login && <div className="portal-picker" role="group" aria-label="Select portal">
-            <button type="button" disabled={busy} aria-pressed={!admin} onClick={() => switchPortal(false)}><UserRound size={17} />User portal</button>
-            <button type="button" disabled={busy} aria-pressed={admin} onClick={() => switchPortal(true)}><ShieldCheck size={18} />Admin portal</button>
-          </div>}
+          {!admin&&import.meta.env.MODE==="connected"&&<GoogleLogin/>}
           {!login && <label>Full name
             <span className="field"><UserRound /><input required name="displayName" autoComplete="name" maxLength={120} placeholder="Your name" /></span>
           </label>}
@@ -212,7 +209,7 @@ export default function PortalAccess({ onSession }: {
               <PlayCircle size={18} />{admin ? "Explore admin demo" : "Explore demo workspace"}
             </button>
           </>}
-          <div className="access-switch">
+          {!admin&&<div className="access-switch">
             {login ? "New to Axiom?" : "Already have an account?"}{" "}
             <button type="button" disabled={busy} onClick={() => {
               setRedirect(undefined);
@@ -225,7 +222,9 @@ export default function PortalAccess({ onSession }: {
               }
               if (joining) switchPortal(false);
             }}>{login ? "Create account" : "Sign in"}</button>
-          </div>
+          </div>}
+          <div className="access-switch"><a href={admin?"/":"/admin"}>{admin?"Back to user login":"Owner or administrator? Sign in here"}</a></div>
+          <small>Workspace administrators can access saved documents and reports.</small>
           </>}
         </form>
       </div>
@@ -242,4 +241,31 @@ export default function PortalAccess({ onSession }: {
       </dialog>
     </main>
   );
+}
+
+function GoogleLogin(){
+ const ref=useRef<HTMLDivElement>(null)
+ const [error,show]=useState("")
+ useEffect(()=>{
+ let live=true
+ void fetch("/api/google-config",{method:"POST",headers:{"content-type":"application/json"},body:"{}"}).then(r=>r.json()).then(({clientId})=>{
+ if(!clientId||!live)return
+ function render(){
+ if(!live||!ref.current)return
+ const id=(window as any).google.accounts.id
+ id.initialize({client_id:clientId,callback:async({credential}:{credential:string})=>{
+ try{
+ const r=await fetch("/api/google",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({credential})})
+ if(r.ok)location.replace("/")
+ else show((await r.json()).error)
+ }catch{show("Google sign-in unavailable.")}
+ }})
+ id.renderButton(ref.current,{theme:"outline",size:"large"})
+ }
+ if((window as any).google?.accounts)render()
+ else{const script=document.createElement("script");script.src="https://accounts.google.com/gsi/client";script.onload=render;document.head.append(script)}
+ }).catch(()=>{})
+ return ()=>{live=false}
+ },[])
+ return <><div ref={ref}/>{error&&<p role="alert">{error}</p>}</>
 }

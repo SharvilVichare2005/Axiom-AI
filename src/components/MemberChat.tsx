@@ -19,7 +19,7 @@ type Props = {
   device?:{connected?:boolean;label:string;controls:(locked:boolean,attach:(id:number)=>void,review:boolean)=>React.ReactNode};
   api:(path:string,init?:RequestInit)=>Promise<Response>;
   email: string; demo: boolean; busy: boolean; uploading: boolean; loading: boolean; failed: boolean;
-  docs: { id:number; name:string }[]; selected: number[]; select: (ids:number[]) => void;
+  docs: { id:number; source?:string; name:string }[]; selected: number[]; select: (ids:number[]) => void;
   history: { id:string; title:string }[]; active:string;
   messages: { role:string; content:string; sources?: { label:string; excerpt?:string }[] }[];
   query: string; setQuery: (value:string)=>void; toast:string; ready?:boolean;
@@ -135,7 +135,7 @@ export default function MemberChat(chat: Props) {
       </button>
       <hr/>
       <button className="mc-new" onClick={newChat} disabled={locked}><Plus size={18}/>New chat</button>
-      <button onClick={library} disabled={locked}><Files size={18}/>My documents <small>{p.docs.length}</small></button>
+      <button onClick={library} disabled={locked}><Files size={18}/>{p.device?.connected?"Past documents":"My documents"} <small>{p.docs.length}</small></button>
       <h3>Recent chats</h3>
       <nav>{p.history.map(h=><button key={h.id} title={h.title} className={p.active===h.id?"active":""} disabled={locked}
         onClick={()=>{setMenu(false);setMinimum(0);setMode(undefined);p.open(h.id);}}><MessageSquare size={15}/><span>{h.title}</span></button>)}
@@ -206,7 +206,7 @@ export default function MemberChat(chat: Props) {
             if(p.selected.length<min) library();else input.current?.focus();
           }}><Icon size={16}/>{title}</button>)}</div>}
       </div>
-      </>}<small className="mc-note">{p.device?.connected?"Completed PDFs with source excerpts save to Report history. Files and chats clear on refresh. Imported URLs and emailed reports pass through the server.":p.device?"Files and chats stay in this tab. Refreshing clears them. Verify results against your agreement.":"Workspace admins can access files and reports. Encrypted records may sync to Nhost. Check answers against the originals."}</small>
+      </>}<small className="mc-note">{p.device?.connected?"Files, URLs, reports and chats are saved. Administrators can access documents and reports.":p.device?"Files and chats stay in this tab. Refreshing clears them. Verify results against your agreement.":"Workspace admins can access files and reports. Encrypted records may sync to Nhost. Check answers against the originals."}</small>
       {p.toast && <div role="status" className="toast">{p.toast}</div>}
       <input type="file" hidden ref={file} accept=".pdf,.txt,.docx,.md" onChange={e=>{
         const f=e.target.files?.[0]; if(f) p.upload(f,mode?id=>select([...selected,id]):undefined);e.target.value="";
@@ -220,14 +220,15 @@ export default function MemberChat(chat: Props) {
         <footer><button disabled={locked || !agreement.trim() || (!!p.device&&!p.device.connected&&linkOnly)} onClick={attachAgreement}>{linkOnly?"Import URL":"Save and attach"}</button></footer>
       </dialog>
       <dialog ref={dialog} className="mc-library" aria-label="My documents" onClose={()=>input.current?.focus()}>
-        <header>My documents<button aria-label="Close" onClick={()=>dialog.current?.close()}><X size={18}/></button></header>
+        <header>{p.device?.connected?"Past documents":"My documents"}<button aria-label="Close" onClick={()=>dialog.current?.close()}><X size={18}/></button></header>
         <label><Search size={16}/><input placeholder="Search my files" value={search} onChange={e=>setSearch(e.target.value)}/></label>
         <div>{archiveError&&<p role="alert">Saved reports unavailable.</p>}
         {!!saved.length&&<><h3>Saved reports</h3>{saved.filter(r=>r.filename.toLowerCase().includes(search.toLowerCase())).map(r=>
           <div key={r.id}><FileDownload api={p.api} pdf path={"/api/member-review/pdf/"+r.id} label={r.filename.replace("Axiom_AI_Diligence_Report_","")+" · "+new Date(r.created_at).toLocaleString()}/></div>)}<h3>Uploaded files</h3></>}
         {matches.map(d=><div key={d.id}>
           <button aria-pressed={p.selected.includes(d.id)} disabled={locked || (p.selected.length>=5&&!p.selected.includes(d.id))}
-            onClick={()=>toggle(d.id)}>{p.selected.includes(d.id)?<Check size={17}/>:<FileText size={17}/>}{d.name}</button>
+            onClick={()=>toggle(d.id)}>{p.selected.includes(d.id)?<Check size={17}/>:<FileText size={17}/>}{d.name}{d.source&&<small style={{overflowWrap:"anywhere"}}>{d.source}</small>}</button>
+          {p.device?.connected&&<button onClick={()=>import("../device/Library").then(m=>m.download(d.id,d.name,"file"))}>Download</button>}
           <button aria-label={"Delete "+d.name} disabled={locked} onClick={()=>p.remove(d.id)}><Trash2 size={15}/></button>
         </div>)}
         {!matches.length && <p>{search?"No matching files.":"Upload a PDF, DOCX, TXT or Markdown file to get started."}</p>}</div>

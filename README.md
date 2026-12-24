@@ -18,9 +18,15 @@ AXIOMAI helps reviewers trace contract risks back to the words of the agreement.
 ## Before using the connected edition
 
 - Allow about 840 MB for the first Lite download. Auto favors Lite when browser storage is temporary. Larger models need more GPU memory and storage. Evidence-only mode performs no AI inference.
-- New completed PDFs up to 1.5 MB are stored with source excerpts in Nhost. Open **Report history** to download, resend or permanently delete a report. Original uploads and chats are temporary. Emailing a report sends its contents through the mail provider. Public URL imports pass through the Worker.
+- New completed PDFs up to 1.5 MB are stored with source excerpts in Nhost. Open **Report history** to download, resend or permanently delete a report. Past documents retains original uploads, scanned PDFs, extracted text and imported URLs in Nhost. Chat threads persist between sessions. Administrators can download files and reports under Files. Deleting an original leaves existing reports and chats intact. Emailing a report sends its contents through the mail provider. Public URL imports pass through the Worker.
 - A withheld finding or an empty list cannot establish that an agreement is safe. Check definitions, schedules, exceptions and cross-references with a qualified reviewer.
 - The configured sender is the owner. Under Administrator access, the owner can email a one-time 24-hour invitation, cancel it, or revoke admin access. Invited administrators can manage users but cannot manage other administrators. Local development accounts are separate.
+
+## Administration and sign-in
+
+Use the owner or administrator link below the user form. Files groups documents and reports by account. Models lists the WebLLM model used for each tier and operation. Each optional test checks three values from a synthetic invoice on the current device. Scores are session-only and do not measure legal correctness. Owners can pause uploads, URL imports and report email under Models.
+
+Optional Google sign-in for personal Gmail accounts requires a Google Web OAuth client with the deployed HTTPS origin registered. Configure the Worker binding `GOOGLE_CLIENT_ID` to display the button. Administrators use the admin portal. Run the updated schema setup before deploying to an existing project. Nhost storage limits apply. Keep account data and credentials outside version control.
 
 ## Build and test
 

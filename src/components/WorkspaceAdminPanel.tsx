@@ -1,3 +1,4 @@
+import {Library,Models,type Stored} from "../device/Library";
 import { FileDownload } from "./FileDownload";
 import "./AdminHome.css";
 import { useCallback, useEffect, useState } from "react";
@@ -57,7 +58,7 @@ export default function WorkspaceAdminPanel({ api, role, workspaceSlug, userId, 
   const isOwner = role === "owner";
 
   const connected=team!==undefined;
-  const [stored,setStored]=useState<{account_id:number;total:number;latest:string}[]>([]);
+  const [stored,setStored]=useState<Stored[]>([]); const [controls,configure]=useState({});
   const refreshCloud=useCallback(async()=>{
     try{
       const r=await api("/api/admin/nhost");
@@ -79,7 +80,7 @@ export default function WorkspaceAdminPanel({ api, role, workspaceSlug, userId, 
       const r=await api("/api/dashboard")
       if(!r.ok)throw Error("Could not load workspace data.")
       const data=await r.json()
-      setMembers(data.members);setInvitations(data.invitations);setStored(data.files)
+      setMembers(data.members);setInvitations(data.invitations);setStored(data.files);configure(data.controls)
       const recent=data.members.filter((m:Member&{last_login:string})=>m.last_login).map((m:Member&{last_login:string})=>({id:m.id,action:"Last sign-in",target:m.email,createdAt:m.last_login}))
       setLogins(recent);setEvents(recent);setCanEmail(true);setError("")
       return
@@ -233,11 +234,12 @@ export default function WorkspaceAdminPanel({ api, role, workspaceSlug, userId, 
         <button disabled={busy||loading} onClick={()=>void reload()}><RefreshCw size={15} className={loading?"spin":""}/>Refresh</button></div>
       </div>
       <nav className="adm-tabs" aria-label="Administration">
-        {["Overview","Team",...(!connected||isOwner?["Invitations"]:[]),"Sign-ins","Files","Activity","Nhost",...(isOwner&&!connected?["Feedback"]:[])].map(t=>
+        {["Overview","Team",...(!connected||isOwner?["Invitations"]:[]),"Sign-ins","Files","Activity","Nhost",...(connected?["Models"]:[]),...(isOwner&&!connected?["Feedback"]:[])].map(t=>
           <button key={t} aria-pressed={view===t} onClick={()=>{if(connected&&inviting&&t!=="Invitations")void reload();setView(t);setFilter("All");setSearch("");setNotice("")}}>{t}</button>)}
       </nav>
-      {connected&&view==="Nhost"&&<article className="settings-card"><h3>Nhost PostgreSQL</h3><p>{error||loading?"Checking connection":members.length+" accounts and "+stored.reduce((n,x)=>n+x.total,0)+" saved reports"}</p></article>}
-      {connected&&view==="Files"&&<article className="settings-card"><h3>Report storage</h3><p>Only the account holder can open a saved report.</p>{stored.map(x=><div key={x.account_id} className="document-row"><div className="doc-details"><b>{members.find(m=>m.id===x.account_id)?.email}</b><small>Last saved {new Date(x.latest).toLocaleString()}</small></div><span className="role-tag">{x.total} reports</span></div>)}{!stored.length&&<p>No reports yet.</p>}</article>}
+      {connected&&view==="Nhost"&&<article className="settings-card"><h3>Nhost PostgreSQL</h3><p>{error||loading?"Checking connection":members.length+" accounts and "+stored.length+" stored files and reports"}</p></article>}
+      {connected&&view==="Files"&&<Library files={stored} members={members}/>}
+      {connected&&view==="Models"&&<Models controls={controls} owner={isOwner} refresh={reload}/>}
       {connected&&inviting&&isOwner&&<div key={String(loading)}>{!loading&&team}</div>}
       {!connected&&view==="Nhost"&&<article className="settings-card">
         <h3>Nhost sync</h3>

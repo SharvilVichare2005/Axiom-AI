@@ -1,4 +1,4 @@
-export type Doc={id:number;name:string;text:string};
+export type Doc={id:number;name:string;text:string;source?:string};
 export async function extractFile(file:File,status:(s:string)=>void){
   if(file.size>20*1024**2)throw Error("File exceeds 20 MB.");
   if(/\.docx$/i.test(file.name)){

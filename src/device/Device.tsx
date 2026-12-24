@@ -25,12 +25,35 @@ export default function Device({account,signOut}:{account?:string;signOut?:()=>v
   const counter=useRef(0);
   useEffect(()=>{void detect().then(setAuto).catch(()=>{}).finally(()=>setChecking(false));return release},[]);
   const profile=useMemo(()=>({...auto,onLite:mode==="Auto"?()=>setAuto(prev=>({...prev,tier:"Lite"})):undefined,tier:mode==="Auto"||mode==="Evidence" ?auto.tier:mode as Tier,gpu:auto.gpu&&mode!=="Evidence"}),[auto,mode]);
+  const [restoring,restore]=useState(!!account)
+  useEffect(()=>{
+    if(!account)return
+    let live=true
+    async function load(){
+      let after=0
+      const rows:Doc[]=[]
+      for(;;){
+        const r=await fetch("/api/library",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({after})})
+        if(!r.ok)throw Error()
+        const data=await r.json()
+        if(!live)return
+        if(!after)setHistory(data.chats)
+        rows.push(...data.docs)
+        if(data.docs.length<10)break
+        after=rows[rows.length-1].id
+      }
+      setDocs(rows)
+    }
+    void load().catch(()=>{if(live)setError("Could not restore saved documents. Refresh to retry.")}).finally(()=>{if(live)restore(false)})
+    return ()=>{live=false}
+  },[account])
   const api=useMemo(()=>localApi(docs,profile,progress),[docs,profile]);
   const label=profile.gpu?profile.tier+" · WebGPU":"Evidence only";
   function reset(){setMessages([]);setQuery("");setActive("");select([])}
   async function upload(file:File|string,done?:(id:number)=>void){
     setUpload(true);setError("");
     try{
+      const source=typeof file==="string"?file:""
       if(typeof file==="string"&&account){
         const response=await fetch("/api/import",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({url:file})});
         if(!response.ok)throw Error((await response.json()).error||"Import failed.");
@@ -40,8 +63,16 @@ export default function Device({account,signOut}:{account?:string;signOut?:()=>v
       if(typeof file==="string")throw Error("Paste the agreement text or upload the downloaded file. URL import needs the connected portal.");
       const text=(await extractFile(file,progress)).trim();
       if(!text||text.length>200000)throw Error("No readable text or more than 200,000 characters. Try a smaller document.");
-      const id=++counter.current,name=file.name;
-      setDocs(old=>[...old,{id,name,text}]);
+      const name=file.name
+      let id=++counter.current
+      if(account){
+        const body=new FormData()
+        body.set("file",file);body.set("source",source);body.set("text",text)
+        const r=await fetch("/api/store-file",{method:"POST",body})
+        if(!r.ok)throw Error("Upload could not be saved. Check storage, permissions and file size.")
+        id=(await r.json()).id
+      }
+      setDocs(old=>[...old,{id,name,text,source}]);
       if(done)done(id);else select([...selected,id]);
     }catch(e){setError(e instanceof Error?e.message:"File unavailable.")}
     finally{setUpload(false);progress("")}
@@ -56,12 +87,20 @@ export default function Device({account,signOut}:{account?:string;signOut?:()=>v
       const result=[...next,{role:"assistant",content:data.answer,sources:data.sources}];
       const id=active||crypto.randomUUID();
       setActive(id);setMessages(result);setHistory(h=>[{id,title:next[0].content.slice(0,60),messages:result},...h.filter(c=>c.id!==id)]);
+      if(account)await fetch("/api/save-chat",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({id,title:next[0].content.slice(0,60),messages:result})}).then(r=>{if(!r.ok)throw Error()}).catch(()=>setError("Chat could not be saved."))
     }catch(e){setMessages(messages);setQuery(query);if(!ctrl.signal.aborted)setError(e instanceof Error?e.message:"Chat unavailable")}
     finally{setBusy(false);progress("")}
   }
+  if(restoring)return <div className="opening">Opening past documents...</div>
   return <MemberChat api={api} email={account||"Local session"} demo={false} busy={busy} uploading={uploading} loading={checking} failed={false} docs={docs} selected={selected} select={select}
     history={history} active={active} messages={messages} query={query} setQuery={setQuery} toast="" ready={true}
-    upload={upload} remove={id=>{setDocs(docs.filter(d=>d.id!==id));select(selected.filter(n=>n!==id))}}
+    upload={upload} remove={async id=>{
+      if(account){
+        if(!confirm("Delete this saved file? Existing reviews and chats are retained."))return
+        const r=await fetch("/api/delete-file",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({id})}).catch(()=>null)
+        if(!r?.ok){setError("Could not delete file.");return}
+      }
+      setDocs(docs.filter(d=>d.id!==id));select(selected.filter(n=>n!==id))}}
     open={id=>{setActive(id);setMessages(history.find(h=>h.id===id)?.messages||[]);select([])}} reset={reset}
     retry={()=>location.reload()} logout={()=>{if(signOut)return signOut();if(confirm("Clear local files and chats from this tab?"))location.reload()}} send={send} stop={()=>controller.current?.abort()}
     device={{connected:!!account,label,controls:(locked,attach,review)=><div className="device-bar">

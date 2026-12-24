@@ -1,3 +1,5 @@
+import {jwtVerify,createRemoteJWKSet} from "jose"
+const googleKeys=createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"))
 import pg from 'pg'
 import {mail} from './smtp.mjs'
 import {createHash,randomBytes} from 'node:crypto'
@@ -41,12 +43,15 @@ export default {async fetch(req,env,ctx){
  }
  if(!env.DB)return fail("Portal setup pending.",503)
  if(req.method!=="POST"||req.headers.get("Origin")!==url.origin)return fail("Invalid request.",403)
+ if(path==="google-config")return json({clientId:env.GOOGLE_CLIENT_ID||""})
+ const upload=path==="store-file"
  const pdf=path==="report"||path==="archive"
- if(req.headers.get("content-type")!==(pdf?"application/pdf":"application/json")||!(Number(req.headers.get("content-length"))<=(pdf?1500000:8192)))return fail("Invalid request size.")
+ if(upload&&(!req.headers.get("content-type")?.startsWith("multipart/form-data;")||!(Number(req.headers.get("content-length"))<=22500000)))return fail("File too large.")
+ if(!upload&&(req.headers.get("content-type")!==(pdf?"application/pdf":"application/json")||!(Number(req.headers.get("content-length"))<=(pdf?1500000:path==="save-chat"?1000000:8192))))return fail("Invalid request size.")
  const db=new pg.Client({connectionString:env.DB,ssl:{rejectUnauthorized:true},connectionTimeoutMillis:8000})
  const q=async(sql,...args)=>(await db.query(sql.replaceAll("@users","axiom_private.portal_accounts"),args)).rows
  try{
- const b=pdf?{}:await req.json()
+ const b=pdf||upload?{}:await req.json()
  const sid=hash(req.headers.get("Cookie")?.match(/(?:^|; )__Host-axiom=([a-f0-9]{64})(?:;|$)/)?.[1]||"")
  await db.connect()
  async function limit(k,n){
@@ -55,6 +60,18 @@ export default {async fetch(req,env,ctx){
  if(Math.random()<.02)await q("delete from axiom_private.portal_limits where until_at<now()")
  }
  const owner=env.FROM.toLowerCase()
+ if(path==="google"){
+ if(!env.GOOGLE_CLIENT_ID)return fail("Google sign-in is not configured.")
+ await limit("google"+req.headers.get("CF-Connecting-IP"),40)
+ let identity
+ try{identity=(await jwtVerify(String(b.credential),googleKeys,{algorithms:["RS256"],audience:env.GOOGLE_CLIENT_ID,issuer:["accounts.google.com","https://accounts.google.com"],requiredClaims:["exp","iat","sub"]})).payload}catch{return fail("Invalid Google credential.",401)}
+ const email=String(identity.email).toLowerCase()
+ if(identity.email_verified!==true||email===owner||!email.endsWith("@gmail.com"))return fail("Use a personal Gmail address or sign in with your password.")
+ const session=random()
+ const [account]=await q("insert into @users as a(email,slug,pass,role,verified,google_sub,session_id,expires,last_login) values($1,$2,$3,'member',true,$4,$5,now()+interval '12 hours',now()) on conflict(email) do update set google_sub=excluded.google_sub,session_id=excluded.session_id,expires=excluded.expires,last_login=now() where a.role='member' and a.verified and not a.blocked and (a.google_sub is null or a.google_sub=excluded.google_sub) returning id",email,"user-"+random().slice(0,10),random(),identity.sub,hash(session))
+ if(!account)return fail("Use your existing portal or contact the owner.",403)
+ return json({ok:true},200,session)
+ }
  if(path==="join-admin"){
  await limit("join"+req.headers.get("CF-Connecting-IP"),20)
  const slug=String(b.slug||"").toLowerCase(),p=String(b.password||"")
@@ -136,12 +153,46 @@ export default {async fetch(req,env,ctx){
  }
  if(path==="session")return json({user})
  if(path==="logout"){await q("update @users set session_id=null where session_id=$1",sid);return json({ok:true},200,"deleted")}
+ if(path==="controls"){
+ if(!user.isOwner||!["import","email","uploads"].includes(b.feature)||typeof b.enabled!=="boolean")return fail("Owner required.",403)
+ await q("insert into axiom_private.portal_controls values($1,$2) on conflict(feature) do update set enabled=excluded.enabled",b.feature,b.enabled)
+ return json({ok:true})
+ }
+ const feature=upload?"uploads":path==="import"?"import":["report","resend"].includes(path)?"email":null
+ if(feature&&(await q("select feature from axiom_private.portal_controls where feature=$1 and not enabled",feature)).length)return fail("Disabled by owner.",403)
+ if(upload){
+ const form=await req.formData(),file=form.get("file"),text=form.get("text"),source=String(form.get("source")||"")
+ if(!file?.size||file.size>20971520||typeof text!=="string"||!text.trim()||text.length>200000||source.length>4096)return fail("Invalid file.")
+ await limit("files"+user.id,30)
+ const [row]=await q("insert into axiom_private.portal_docs(account_id,name,source,body,extracted) values($1,$2,$3,$4,$5) returning id",user.id,file.name.slice(0,240),source,Buffer.from(await file.arrayBuffer()),text)
+ return json(row)
+ }
+ if(path==="library"){
+ const docs=await q("select id,name,source,extracted as text from axiom_private.portal_docs where account_id=$1 and id>$2 order by id limit 10",user.id,b.after||0)
+ const chats=b.after?[]:await q("select content from axiom_private.portal_chats where account_id=$1 order by updated desc",user.id)
+ return json({docs,chats:chats.map(x=>x.content)})
+ }
+ if(path==="save-chat"){
+ await q("insert into axiom_private.portal_chats values($1,$2,$3,now()) on conflict(account_id,id) do update set content=excluded.content,updated=now()",user.id,b.id,JSON.stringify(b))
+ return json({ok:true})
+ }
+ if(path==="delete-file"){
+ await q("delete from axiom_private.portal_docs where id=$1 and account_id=$2",b.id,user.id)
+ return json({ok:true})
+ }
+ if(path==="original"){
+ const report=b.kind==="report"
+ const [row]=await q("select "+(report?"pdf":"body")+" as bytes from axiom_private."+(report?"portal_reports":"portal_docs")+" where id=$1 and (account_id=$2 or $3::boolean)",b.id,user.id,user.role==="admin")
+ if(!row)return fail("Unavailable",404)
+ return new Response(row.bytes,{headers:{"Content-Type":"application/octet-stream","Content-Disposition":"attachment","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}})
+ }
  if(path==="dashboard"){
  if(user.role!=="admin")return fail("Administrator required.",403)
  const members=await q("select id,email,slug,role,verified,blocked,last_login,case when expires>now() and session_id is not null and verified then 1 else 0 end as sessions from @users order by last_login desc nulls last,id desc")
  const invitations=user.isOwner?await q("select email from axiom_private.admin_invites where expires>now()"):[]
- const files=await q("select account_id,count(*)::int as total,max(created) as latest from axiom_private.portal_reports group by account_id order by latest desc")
- return json({members:members.map(m=>({...m,role:m.email===owner?'owner':m.role,displayName:m.slug,pendingVerification:!m.verified,blockedAt:m.blocked})),invitations,files})
+ const files=await q("select account_id,id,name,source,created,'file' as kind from axiom_private.portal_docs union all select account_id,id,title,'',created,'report' from axiom_private.portal_reports order by created desc")
+ const controls=Object.fromEntries((await q("select feature,enabled from axiom_private.portal_controls")).map(x=>[x.feature,x.enabled]))
+ return json({members:members.map(m=>({...m,role:m.email===owner?'owner':m.role,displayName:m.slug,pendingVerification:!m.verified,blockedAt:m.blocked})),invitations,files,controls})
  }
  if(path==="admin"&&user.role!=="admin")return fail("Administrator required.",403)
  if(path==="admin"&&user.role==="admin"){
