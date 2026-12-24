@@ -1,6 +1,6 @@
 # AXIOMAI
 
-[Open the user portal](https://axiomai.sharvilvichare2704.workers.dev/) | [Admin sign-in](https://axiomai.sharvilvichare2704.workers.dev/admin)
+[Open the user portal](https://axiomai.pages.dev/) | [Admin sign-in](https://axiomai.pages.dev/admin)
 
 AXIOMAI helps reviewers trace contract risks back to the words of the agreement. The connected edition runs model inference in the browser. Cloudflare Workers handles sessions, public URL imports and email delivery. Nhost PostgreSQL stores portal accounts.
 
@@ -26,7 +26,11 @@ AXIOMAI helps reviewers trace contract risks back to the words of the agreement.
 
 Use the owner or administrator link below the user form. Files groups documents and reports by account. Models lists the WebLLM model used for each tier and operation. Each optional test checks three values from a synthetic invoice on the current device. Scores are session-only and do not measure legal correctness. Owners can pause uploads, URL imports and report email under Models.
 
-Optional Google sign-in for personal Gmail accounts requires a Google Web OAuth client with the deployed HTTPS origin registered. Configure the Worker binding `GOOGLE_CLIENT_ID` to display the button. Administrators use the admin portal. Run the updated schema setup before deploying to an existing project. Nhost storage limits apply. Keep account data and credentials outside version control.
+The live site supports Google sign-in for personal Gmail accounts. A new deployment requires a Google Web OAuth client with the deployed HTTPS origin registered. Configure the Worker binding `GOOGLE_CLIENT_ID` to display the button. Administrators use the admin portal. Run the updated schema setup before deploying to an existing project. Nhost storage limits apply. Keep account data and credentials outside version control.
+
+## Pages deployment
+
+Publish the connected build to Pages with `deploy/pages-worker.js` copied to `_worker.js` at the asset root. This routes API requests to the existing Worker. Update both origin checks and Google authorized JavaScript origins when moving hosts.
 
 ## Build and test
 

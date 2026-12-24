@@ -42,7 +42,8 @@ export default {async fetch(req,env,ctx){
  return new Response(response.body,{headers:{"Content-Type":resource.endsWith(".json")?"application/json":"application/octet-stream","Cache-Control":"public, max-age=86400","X-Content-Type-Options":"nosniff"}})
  }
  if(!env.DB)return fail("Portal setup pending.",503)
- if(req.method!=="POST"||req.headers.get("Origin")!==url.origin)return fail("Invalid request.",403)
+ const publicOrigin=req.headers.get("Origin")
+ if(req.method!=="POST"||(publicOrigin!==url.origin&&publicOrigin!=="https://axiomai.pages.dev"))return fail("Invalid request.",403)
  if(path==="google-config")return json({clientId:env.GOOGLE_CLIENT_ID||""})
  const upload=path==="store-file"
  const pdf=path==="report"||path==="archive"
@@ -122,7 +123,7 @@ export default {async fetch(req,env,ctx){
  await limit("send"+email,4);await limit("mail",80)
  const token=random()
  await q("update @users set token=$1,deadline=now()+interval '30 minutes',session_id=$2 where id=$3 and not verified",hash(token),hash(session),a.id)
- await mail(env,email,url.origin+(portal==="admin"?"/admin":"/")+"#verify="+token)
+ await mail(env,email,publicOrigin+(portal==="admin"?"/admin":"/")+"#verify="+token)
  return json({verificationRequired:true,user:{email,workspaceSlug:slug},portal,delivery:"smtp"},200,session)
  }
  }
@@ -142,7 +143,7 @@ export default {async fetch(req,env,ctx){
  if((await q("select id from @users where email=$1 and (role='admin' or blocked)",email)).length)return fail("Already an administrator or blocked.")
  const token=random()
  await q("insert into axiom_private.admin_invites values($1,$2,now()+interval '24 hours') on conflict(email) do update set digest=excluded.digest,expires=excluded.expires",email,hash(token))
- try{await mail(env,email,url.origin+"/admin#adminInvite="+token,null,null,true)}
+ try{await mail(env,email,publicOrigin+"/admin#adminInvite="+token,null,null,true)}
  catch(e){await q("delete from axiom_private.admin_invites where digest=$1",hash(token));throw e}
  }else if(b.action==="remove"){
  await q("with cancelled as (delete from axiom_private.admin_invites where email=$1 returning email) update @users set role='member',session_id=null,expires=null,token=null where email=$1 and role='admin'",email)
