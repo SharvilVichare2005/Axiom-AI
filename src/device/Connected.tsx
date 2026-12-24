@@ -1,3 +1,5 @@
+import WorkspaceAdminPanel from "../components/WorkspaceAdminPanel"
+import {Grid2X2,Menu,LogOut,ChevronRight,MessageSquare} from "lucide-react"
 import {useEffect,useState} from "react"
 import PortalAccess,{Wordmark,type Session} from "../components/PortalAccess"
 import {Orb} from "../components/Orb"
@@ -8,7 +10,6 @@ async function post(path:string,data={}){
  if(!r.ok)throw Error((await r.json()).error||"Portal unavailable")
  return r.json()
 }
-type Account={id:number,email:string,slug:string,blocked:boolean,verified:boolean,last_login:string}
 function Team(){
  const [rows,set]=useState<{email:string,pending:boolean}[]>([]),[note,show]=useState(""),[busy,lock]=useState(false)
  async function update(action="",email=""){
@@ -44,20 +45,28 @@ function Join({token}:{token:string}){
  <label>Password<span className="field"><input required name="password" type="password" minLength={12} maxLength={256} placeholder="At least 12 characters"/></span></label>
  <p role="alert">{error}</p><button className="access-primary" disabled={busy}>Accept invitation</button></form></main>
 }
-function Admin({logout,owner}:{logout:()=>void,owner?:boolean}){
- const [users,set]=useState<Account[]>([]),[error,show]=useState("")
- async function refresh(action="",id=0){
- try{const result=await post("admin",{action,id});if(!result)location.reload();else set(result);show("")}catch{show("Unable to update users. Try again.")}}
- useEffect(()=>{void refresh()},[])
- return <main style={{maxWidth:1100,margin:"auto",padding:"4vw",color:"#103e33"}}>
- <Wordmark/><h1>Workspace administration</h1>
- <div className="device-bar"><button onClick={()=>refresh()}>Refresh</button><button onClick={logout}>Sign out</button></div>
- {owner&&<Team/>}
- <p>{error||users.length+" recent registrations"}</p>
- {users.map(u=><section key={u.id} style={{background:"white",border:"1px solid #cee4dc",padding:20,borderRadius:16,marginBlock:12,overflowWrap:"anywhere"}}>
- <strong>{u.email}</strong> · {u.slug}<p>{u.blocked?"Blocked":u.verified?"Verified":"Awaiting verification"} · {u.last_login?"Last login "+new Date(u.last_login).toLocaleString():"No logins"}</p>
- <div className="device-bar"><button onClick={()=>refresh(u.blocked?"unblock":"block",u.id)}>{u.blocked?"Unblock":"Block"}</button><button onClick={()=>refresh("logout",u.id)}>End session</button></div></section>)}
- </main>
+async function dashboardApi(path:string,init?:RequestInit){
+ const action=path.match(/^\/api\/auth\/members\/(\d+)\/access$/)
+ const data=action?{id:Number(action[1]),...JSON.parse(String(init?.body))}:{}
+ return fetch(action?"/api/admin":path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(data)})
+}
+function Admin({logout,user}:{logout:()=>void,user:Session["user"]}){
+ const [mobile,toggle]=useState(false)
+ const role=user.isOwner?"owner":"admin"
+ return <div className="workspace-shell">
+ <aside className={"sidebar "+(mobile?"open":"")}>
+ <div className="side-brand"><Wordmark/></div>
+ <nav className="side-nav screenshot-nav"><div className="nav-section"><span className="side-label">Workspace</span>
+ <button className="side-link selected" onClick={()=>{toggle(false);document.querySelector<HTMLButtonElement>(".adm-tabs button")?.click()}}><Grid2X2 size={17}/>Admin dashboard</button>
+ <a className="side-link" href="/?device" target="_blank" rel="noopener"><MessageSquare size={17}/>Review workspace</a></div></nav>
+ <button className="profile" onClick={logout} aria-label="Sign out"><span className="profile-avatar">{user.email.slice(0,2).toUpperCase()}</span><span className="profile-copy"><b>{user.email}</b><small>{role}</small></span><LogOut size={17}/></button>
+ </aside>
+ {mobile&&<button className="scrim" onClick={()=>toggle(false)}/>}
+ <main className="main-area">
+ <header className="topbar"><div className="top-title"><button className="mobile menu-button" onClick={()=>toggle(true)} aria-label="Open navigation"><Menu size={18}/></button>
+ <h1><span>{user.workspaceSlug}</span><ChevronRight size={15}/>Admin dashboard</h1></div><button className="outline-button" onClick={logout}>Sign out</button></header>
+ <WorkspaceAdminPanel api={dashboardApi} workspaceSlug={user.workspaceSlug} role={role} userId={user.id} team={user.isOwner?<Team/>:null}/>
+ </main></div>
 }
 export default function Connected(){
  const token=new URLSearchParams(location.hash.slice(1)).get("adminInvite")
@@ -79,5 +88,5 @@ function Portal(){
  async function logout(){try{await post("logout");location.reload()}catch{alert("Sign out failed. Please retry.")}}
  if(session===undefined)return <div className="opening">{error||"Opening Axiom..."}</div>
  if(!session)return <PortalAccess onSession={s=>{reveal(!matchMedia("(prefers-reduced-motion: reduce)").matches);set(s)}}/>
- return <>{welcome&&<div className="login-reveal" aria-hidden="true"><Orb welcome/><Wordmark/><span className="welcome-rule"/></div>}{session.user.role==="member"?<Device account={session.user.email} signOut={logout}/>:<Admin owner={session.user.isOwner} logout={logout}/>}</>
+ return <>{welcome&&<div className="login-reveal" aria-hidden="true"><Orb welcome/><Wordmark/><span className="welcome-rule"/></div>}{session.user.role==="member"?<Device account={session.user.email} signOut={logout}/>:<Admin user={session.user} logout={logout}/>}</>
 }

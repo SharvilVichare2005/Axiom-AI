@@ -24,9 +24,10 @@ type Props = {
   role: "owner" | "admin" | "member";
   workspaceSlug: string;
   userId: number;
+  team?:React.ReactNode;
 };
 
-export default function WorkspaceAdminPanel({ api, role, workspaceSlug, userId }: Props) {
+export default function WorkspaceAdminPanel({ api, role, workspaceSlug, userId, team }: Props) {
   const [cloud,setCloud]=useState<{configured:boolean;status:string;lastSync?:string;paused:boolean;pending:number;runs:{operation:string;stage:string;status:string;updated_at:string}[]}>();
   const [members, setMembers] = useState<Member[]>([]);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
@@ -55,6 +56,8 @@ export default function WorkspaceAdminPanel({ api, role, workspaceSlug, userId }
   const [busy, setBusy] = useState(false);
   const isOwner = role === "owner";
 
+  const connected=team!==undefined;
+  const [stored,setStored]=useState<{account_id:number;total:number;latest:string}[]>([]);
   const refreshCloud=useCallback(async()=>{
     try{
       const r=await api("/api/admin/nhost");
@@ -72,6 +75,15 @@ export default function WorkspaceAdminPanel({ api, role, workspaceSlug, userId }
     finally{setBusy(false);}
   }
   const refresh = useCallback(async () => {
+    if(connected){
+      const r=await api("/api/dashboard")
+      if(!r.ok)throw Error("Could not load workspace data.")
+      const data=await r.json()
+      setMembers(data.members);setInvitations(data.invitations);setStored(data.files)
+      const recent=data.members.filter((m:Member&{last_login:string})=>m.last_login).map((m:Member&{last_login:string})=>({id:m.id,action:"Last sign-in",target:m.email,createdAt:m.last_login}))
+      setLogins(recent);setEvents(recent);setCanEmail(true);setError("")
+      return
+    }
     void refreshCloud();
     const response = await api("/api/auth/members");
     const data = await response.json();
@@ -85,14 +97,14 @@ export default function WorkspaceAdminPanel({ api, role, workspaceSlug, userId }
     const archive=await api("/api/admin/files");
     if(!archive.ok) throw Error("File archive unavailable");
     setFiles((await archive.json()).files);
-  }, [api,refreshCloud]);
+  }, [api,refreshCloud,connected]);
 
   const reload = useCallback(async () => {
     setLoading(true);
     try {
       await Promise.all([
         refresh(),
-        isOwner && api("/api/feedback").then(async (response) => {
+        isOwner && !connected && api("/api/feedback").then(async (response) => {
           if (!response.ok) throw Error("Could not load feedback.");
           setFeedback((await response.json()).feedback);
         }),
@@ -124,7 +136,7 @@ export default function WorkspaceAdminPanel({ api, role, workspaceSlug, userId }
   const directory=view==="Team";
   const overview=view==="Overview";
   useEffect(()=>{
-    if(view!=="Nhost")return;
+    if(connected||view!=="Nhost")return;
     void refreshCloud();
     const timer=setInterval(()=>{if(!document.hidden&&!busy)void refreshCloud();},10000);
     return ()=>clearInterval(timer);
@@ -137,7 +149,7 @@ export default function WorkspaceAdminPanel({ api, role, workspaceSlug, userId }
   const metrics = [
     ["Team members", members.length, Users],
     ["Owners & admins", members.filter((m) => m.role !== "member").length, ShieldCheck],
-    ["Pending invitations", invitations.length, Mail],
+    [connected&&!isOwner?"Awaiting verification":"Pending invitations", connected&&!isOwner?pending:invitations.length, Mail],
   ] as const;
 
   async function invite(event: React.FormEvent) {
@@ -216,15 +228,18 @@ export default function WorkspaceAdminPanel({ api, role, workspaceSlug, userId }
         </svg>
         <small>AXIOM AI  /  {role.toUpperCase()}</small>
         <h2>Workspace administration</h2>
-        <p>{workspaceSlug} · {workspaceSlug==="axiom-preview"?"Shared demo · Use sample data only":loading?"Checking delivery…":canEmail?"Email invitations enabled":"Link invitations"}{cloud?.configured && <> · Nhost {cloud.status}</>}</p>
-        <div><button onClick={()=>{setView("Invitations");requestAnimationFrame(()=>document.querySelector<HTMLInputElement>(".admin-portal input[type=email]")?.focus())}}><Mail size={16}/>Invite teammate</button>
+        <p>{workspaceSlug} · {workspaceSlug==="axiom-preview"?"Shared demo · Use sample data only":loading?"Checking delivery…":connected&&!isOwner?"Administrator":canEmail?"Email invitations enabled":"Link invitations"}{cloud?.configured && <> · Nhost {cloud.status}</>}</p>
+        <div>{(!connected||isOwner)&&<button onClick={()=>{setView("Invitations");requestAnimationFrame(()=>document.querySelector<HTMLInputElement>(".admin-portal input[type=email]")?.focus())}}><Mail size={16}/>{connected?"Invite admin":"Invite teammate"}</button>}
         <button disabled={busy||loading} onClick={()=>void reload()}><RefreshCw size={15} className={loading?"spin":""}/>Refresh</button></div>
       </div>
       <nav className="adm-tabs" aria-label="Administration">
-        {["Overview","Team","Invitations","Sign-ins","Files","Activity","Nhost",...(isOwner?["Feedback"]:[])].map(t=>
-          <button key={t} aria-pressed={view===t} onClick={()=>{setView(t);setFilter("All");setSearch("");setNotice("")}}>{t}</button>)}
+        {["Overview","Team",...(!connected||isOwner?["Invitations"]:[]),"Sign-ins","Files","Activity","Nhost",...(isOwner&&!connected?["Feedback"]:[])].map(t=>
+          <button key={t} aria-pressed={view===t} onClick={()=>{if(connected&&inviting&&t!=="Invitations")void reload();setView(t);setFilter("All");setSearch("");setNotice("")}}>{t}</button>)}
       </nav>
-      {view==="Nhost"&&<article className="settings-card">
+      {connected&&view==="Nhost"&&<article className="settings-card"><h3>Nhost PostgreSQL</h3><p>{error||loading?"Checking connection":members.length+" accounts and "+stored.reduce((n,x)=>n+x.total,0)+" saved reports"}</p></article>}
+      {connected&&view==="Files"&&<article className="settings-card"><h3>Report storage</h3><p>Only the account holder can open a saved report.</p>{stored.map(x=><div key={x.account_id} className="document-row"><div className="doc-details"><b>{members.find(m=>m.id===x.account_id)?.email}</b><small>Last saved {new Date(x.latest).toLocaleString()}</small></div><span className="role-tag">{x.total} reports</span></div>)}{!stored.length&&<p>No reports yet.</p>}</article>}
+      {connected&&inviting&&isOwner&&<div key={String(loading)}>{!loading&&team}</div>}
+      {!connected&&view==="Nhost"&&<article className="settings-card">
         <h3>Nhost sync</h3>
         {!cloud?<p>Status unavailable. Refresh to retry.</p>:<>
           <p role="status"><strong>{cloud.status}</strong>{cloud.configured&&<> · {cloud.pending} pending · Last sync {cloud.lastSync?new Date(cloud.lastSync).toLocaleString():"pending"}</>}</p>
@@ -238,14 +253,14 @@ export default function WorkspaceAdminPanel({ api, role, workspaceSlug, userId }
         </>}
       </article>}
       {overview&&<div className="adm-metrics">
-        {metrics.map(([label,count,Icon],i)=><button key={label} onClick={()=>{setView(i===2?"Invitations":"Team");setSearch("");setFilter(i===1?"Admins":"All")}}>
+        {metrics.map(([label,count,Icon],i)=><button key={label} onClick={()=>{setView(i===2&&(!connected||isOwner)?"Invitations":"Team");setSearch("");setFilter(i===1?"Admins":i===2&&connected&&!isOwner?"Unverified":"All")}}>
           <Icon size={21}/><b>{loading||error&&!members.length?"—":count}</b><span>{label}</span>
         </button>)}
       </div>}
       {error && <p className="ma-error" role="alert">{error}</p>}
       {notice && !error && <p className="feedback-success" role="status">{notice}</p>}
-      {(view==="Sign-ins"||view==="Files")&&<article className="settings-card">
-        <h3>{view==="Files"?"Workspace files":"Recent sign-in requests"}</h3>
+      {(view==="Sign-ins"||(!connected&&view==="Files"))&&<article className="settings-card">
+        <h3>{view==="Files"?"Workspace files":connected?"Latest sign-in per account":"Recent sign-in requests"}</h3>
         <input type="search" value={search} aria-label="Filter records" placeholder="Search records by email, name or status" onChange={e=>setSearch(e.target.value)}/>
         {view==="Files"?files.filter(f=>(f.name+" "+f.kind+" "+f.email).toLowerCase().includes(search.toLowerCase())).map(f=>
           <div className="document-row" key={f.kind+f.id}><span className="role-tag">{f.kind}</span><div className="doc-details"><b style={{overflowWrap:"anywhere"}}>{f.name}</b><small>{f.email} · {new Date(f.createdAt).toLocaleString()}</small></div>
@@ -271,14 +286,14 @@ export default function WorkspaceAdminPanel({ api, role, workspaceSlug, userId }
               <span className="doc-icon"><Users size={16} /></span>
               <div className="doc-details">
                 <b>{member.displayName || member.email}</b>
-                <small>{member.email} · {member.pendingVerification ? "Awaiting email verification" : "Joined " + new Date(member.createdAt).toLocaleDateString()}</small>
+                <small>{member.email} · {member.pendingVerification ? "Awaiting email verification" : connected?"Verified": "Joined " + new Date(member.createdAt).toLocaleDateString()}</small>
               </div>
               <span className="role-tag">{member.role} · {member.blockedAt?"Blocked":member.sessions+" sessions"}</span>
               {member.role==="member"&&!(workspaceSlug==="axiom-preview"&&member.email==="member@example.test")&&<>
                 <button className="outline-button small-action" disabled={busy} onClick={()=>void access(member,member.blockedAt?"unblock":"block")}>{member.blockedAt?"Unblock":"Block"}</button>
                 <button className="outline-button small-action" disabled={busy||!member.sessions} onClick={()=>void access(member,"logout")}>Force logout</button>
               </>}
-              {member.id !== userId && member.role !== "owner" && (isOwner || member.role === "member") &&
+              {!connected&&member.id !== userId && member.role !== "owner" && (isOwner || member.role === "member") &&
                 !(workspaceSlug === "axiom-preview" && member.email === "member@example.test") && (
                 <button className="outline-button small-action" onClick={() => void removeMember(member)} title="Remove member">
                   <UserMinus size={14} /> Remove
@@ -289,7 +304,7 @@ export default function WorkspaceAdminPanel({ api, role, workspaceSlug, userId }
           {!loading && !visibleMembers.length && <p>No matching members.</p>}
         </article>
         </>}
-        {inviting&&<form className="settings-card" onSubmit={invite}>
+        {!connected&&inviting&&<form className="settings-card" onSubmit={invite}>
           <span className="card-kicker"><ShieldCheck size={14} /> INVITE A TEAMMATE</span>
           <label>Email address<input type="email" required maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="colleague@firm.com" /></label>
           <label>Workspace role
@@ -318,7 +333,7 @@ export default function WorkspaceAdminPanel({ api, role, workspaceSlug, userId }
             <button type="button" className="outline-button small-action" onClick={() => void copyInvite()}><Copy size={13} /> Copy link</button>
           </div>}
         </form>}
-      {inviting && <article className="settings-card" style={{ marginTop: 18 }}>
+      {!connected&&inviting && <article className="settings-card" style={{ marginTop: 18 }}>
         <span className="card-kicker">PENDING INVITATIONS · {invitations.length}</span>
         {!invitations.length&&<p>No outstanding invitations.</p>}
         {invitations.map((invitation) => (
@@ -335,7 +350,7 @@ export default function WorkspaceAdminPanel({ api, role, workspaceSlug, userId }
       </article>}
       </div>}
       {(overview||view==="Activity")&&<article className="settings-card" style={{ marginTop: 18 }}>
-        <span className="card-kicker">RECENT ADMIN ACTIVITY</span>
+        <span className="card-kicker">{connected?"LATEST ACCOUNT SIGN-INS":"RECENT ADMIN ACTIVITY"}</span>
         {events.length ? events.slice(0,overview?4:events.length).map((event) => (
           <div className="document-row" key={event.id}>
             <span className="doc-icon"><ShieldCheck size={16} /></span>

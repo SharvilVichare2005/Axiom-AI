@@ -136,6 +136,13 @@ export default {async fetch(req,env,ctx){
  }
  if(path==="session")return json({user})
  if(path==="logout"){await q("update @users set session_id=null where session_id=$1",sid);return json({ok:true},200,"deleted")}
+ if(path==="dashboard"){
+ if(user.role!=="admin")return fail("Administrator required.",403)
+ const members=await q("select id,email,slug,role,verified,blocked,last_login,case when expires>now() and session_id is not null and verified then 1 else 0 end as sessions from @users order by last_login desc nulls last,id desc")
+ const invitations=user.isOwner?await q("select email from axiom_private.admin_invites where expires>now()"):[]
+ const files=await q("select account_id,count(*)::int as total,max(created) as latest from axiom_private.portal_reports group by account_id order by latest desc")
+ return json({members:members.map(m=>({...m,role:m.email===owner?'owner':m.role,displayName:m.slug,pendingVerification:!m.verified,blockedAt:m.blocked})),invitations,files})
+ }
  if(path==="admin"&&user.role!=="admin")return fail("Administrator required.",403)
  if(path==="admin"&&user.role==="admin"){
  if(["block","unblock","logout"].includes(b.action))await q("update @users set session_id=null,blocked=case when $2='logout' then blocked else $2='block' end where id=$1 and role='member'",b.id,b.action)
