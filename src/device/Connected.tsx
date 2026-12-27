@@ -75,7 +75,7 @@ export default function Connected(){
 function Portal(){
  const [welcome,reveal]=useState(false)
  useEffect(()=>{if(welcome){const timer=setTimeout(()=>reveal(false),1450);return ()=>clearTimeout(timer)}},[welcome])
- const [session,set]=useState<Session|null|undefined>(location.hash.includes("verify=")?null:undefined)
+ const [session,set]=useState<Session|null|undefined>(/verify=|reset=/.test(location.hash)?null:undefined)
  const [error,show]=useState("")
  useEffect(()=>{
  if(session===null)return

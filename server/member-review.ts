@@ -58,7 +58,7 @@ import { stages, type Mode } from "../shared/reviews.js";
 const tasks = [
   "Identify parties, purpose, scope, key dates and obligations. Note gaps.",
   "List material clauses with short exact quotes, triggers, deadlines and responsibilities.",
-  "Number supported risks R1, R2 etc. For each state severity, affected party, specific clause, consequence and uncertainty. Check for exceptions before flagging risks.",
+  "Number supported risks R1, R2 etc. Begin each finding with Severity: High, Medium, Low or Unrated based on the supported consequence. Then state affected party, specific clause, consequence and uncertainty. Check for exceptions before flagging risks.",
   "Address every numbered risk by ID. Give a practical action, responsible party, proposed replacement wording for negotiation and a verification question. Flag unresolved issues for counsel. Do not invent missing facts."
 ];
 

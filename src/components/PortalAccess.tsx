@@ -25,6 +25,8 @@ export default function PortalAccess({ onSession }: {
   const [sent, setSent] = useState(false);
   const [showResend, setShowResend] = useState(false);
   const [needsPassword,requirePassword]=useState(false);
+  const [recover,setRecover]=useState(invitation.has("reset"))
+  const [notice,notify]=useState("")
   const verifying = mode === "verify";
   const pending = mode === "pending";
   const [admin, setAdmin] = useState(location.pathname === "/admin");
@@ -116,11 +118,24 @@ export default function PortalAccess({ onSession }: {
         <div className="art-title">Legal intelligence.<br /><em>Clearer decisions.</em></div>
       </div>
       <div className="access-body">
-        <form className="access-form" key={mode} onSubmit={(event) => {
+        <form className="access-form" key={recover?"recover":mode} onSubmit={(event) => {
           event.preventDefault();
+          if(recover){
+            const fields=Object.fromEntries(new FormData(event.currentTarget))
+            setBusy(true);notify("")
+            fetch("/api/auth/reset",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...fields,admin,token:invitation.get("reset")})})
+              .then(async r=>{if(!r.ok)throw Error((await r.json()).error||"Try again later.")
+                if(invitation.has("reset")){history.replaceState(null,"",location.pathname);setRecover(false);notify("Password changed. Sign in with your new password.")}
+                else notify("If your account is eligible, a reset link will arrive by email. It expires in 20 minutes.")
+              }).catch(e=>notify(e.message)).finally(()=>setBusy(false))
+            return
+          }
           void authenticate(false, event.currentTarget);
         }}>
-          {verifying || pending ? <>
+          {notice&&<p role="status">{notice}</p>}
+          {recover?<><span className="eyebrow">{admin?"Admin":"User"} portal</span><h1>Reset password</h1>
+          {invitation.has("reset")?<><p>Use at least 12 characters with uppercase, lowercase, a number and a symbol.</p><label>New password<span className="field"><LockKeyhole/><input type="password" required name="password" autoComplete="new-password" minLength={12} maxLength={256}/></span></label></>:<label>Account email<span className="field"><Mail/><input type="email" required name="email"/></span></label>}
+          <button disabled={busy} style={{background:"#125444",color:"white",padding:14,borderRadius:10}}>{invitation.has("reset")?"Save new password":"Email reset link"}</button><a href={location.pathname}>Back to sign in</a></>:verifying || pending ? <>
             <div className="mail-emblem">{verifying ? <ShieldCheck /> : <Mail />}</div>
             <span className="eyebrow">{admin ? "Admin" : "User"} portal</span>
             <h1>{verifying ? needsPassword ? "Confirm your password" : error ? "Could not sign in" : "Signing you in" : preview ? "Local email preview" : "Check your email"}</h1>
@@ -188,6 +203,7 @@ export default function PortalAccess({ onSession }: {
                 value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@company.com" /></span>
             </label>
           </>}
+          {login&&import.meta.env.MODE==="connected"&&<button type="button" style={{color:"#116551",alignSelf:"end",background:"transparent",border:0}} onClick={()=>{setError("");setRecover(true);notify("")}}>Forgot password?</button>}
           <label htmlFor="password">Password</label>
           <div className="field">
             <LockKeyhole /><input required name="password" id="password" autoComplete={login ? "current-password" : "new-password"}

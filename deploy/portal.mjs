@@ -62,6 +62,26 @@ export default {async fetch(req,env,ctx){
  if(Math.random()<.02)await q("delete from axiom_private.portal_limits where until_at<now()")
  }
  const owner=env.FROM.toLowerCase()
+ if(path==="auth/reset"){
+ await limit("reset-ip"+req.headers.get("CF-Connecting-IP"),15)
+ const role=b.admin?"admin":"member"
+ if(b.token){
+ const p=String(b.password||"")
+ if(p.length<12||p.length>256||!/[a-z]/.test(p)||!/[A-Z]/.test(p)||!/[0-9]/.test(p)||!/[^a-zA-Z0-9]/.test(p))return fail("Use 12+ characters with upper and lowercase letters, a number and a symbol.")
+ const key=hash(String(b.token))
+ const [a]=await q("select email from @users where token=$1 and verified and not blocked and role=$2 and deadline>now()",key,role)
+ if(a){
+ const [done]=await q("update @users set pass=$1,token=null,deadline=null,session_id=null,expires=null where token=$2 and verified and not blocked and role=$3 and deadline>now() returning id",await password(p,a.email),key,role)
+ if(done)return json({ok:true})
+ }
+ return fail("Link expired or already used. Request a new one.")
+ }
+ const email=String(b.email||"").trim().toLowerCase(),token=random()
+ await limit("reset-mail"+email,3)
+ const [a]=await q("update @users set token=$1,deadline=now()+interval '20 minutes' where email=$2 and role=$3 and verified and not blocked returning id",hash(token),email,role)
+ if(a)ctx.waitUntil(mail(env,email,publicOrigin+(b.admin?"/admin":"/")+"#reset="+token))
+ return json({ok:true})
+ }
  if(path==="google"){
  if(!env.GOOGLE_CLIENT_ID)return fail("Google sign-in is not configured.")
  await limit("google"+req.headers.get("CF-Connecting-IP"),40)

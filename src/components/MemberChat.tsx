@@ -1,3 +1,5 @@
+import Markdown from "react-markdown"
+import gfm from "remark-gfm"
 import { ClipboardPaste } from "lucide-react";
 import { TimeMachine } from "./TimeMachine";
 import {ReportHistory} from "../device/ReportHistory";
@@ -173,7 +175,7 @@ export default function MemberChat(chat: Props) {
       {chatting ? <div className="mc-thread" ref={thread}>
         {p.messages.map((m,i)=><article key={i} className={"mc-msg "+m.role}>
           {m.role==="assistant" && <b><Sparkles size={16}/> Axiom AI</b>}
-          <p>{m.content}</p>
+          {m.role==="assistant"?<div className="answer-rich"><Markdown remarkPlugins={[gfm]} disallowedElements={["img"]}>{m.content}</Markdown></div>:<p>{m.content}</p>}
           {m.sources?.some(s=>s.excerpt) && <details><summary>Source passages ({m.sources.length})</summary>
             {m.sources.map((s,j)=><blockquote key={j}><strong>{s.label}</strong>{s.excerpt}</blockquote>)}</details>}
         </article>)}
@@ -279,7 +281,7 @@ function ReviewPage({pasteButton,p,tool,locked,working,setWorking,library,upload
           if(p.device?.connected&&outputs.length===4){
             try{
               const title=tool.name+" / "+p.docs.filter(d=>p.selected.includes(d.id)).map(d=>d.name).join(", ")+" / "+p.device.label
-              await (await import("../device/send")).sendReport(stages,outputs,citations,"archive",title)
+              await (await import("../device/send")).sendReport(stages,outputs,citations,"archive",title,"",p.email)
               setSent("Saved to Report history")
             }catch{setError("Could not save to history. Download your PDF before leaving. Maximum size is 1.5 MB.")}
           }
@@ -329,9 +331,9 @@ function ReviewPage({pasteButton,p,tool,locked,working,setWorking,library,upload
       p.device?<>{["Save PDF",...(p.device.connected?["Email client","Email PDF to me"]:[])].map(action=><button key={action} disabled={working} onClick={async()=>{
         const recipient=p.email
         if(action==="Email client"){setMailError("");setSent("");client.current?.showModal();return}
-        if(action==="Email PDF to me"&&!confirm("Send this report and source excerpts through Gmail to "+p.email+"?"))return
+        if(action==="Email PDF to me"&&!confirm("Send this risk brief through Gmail to "+p.email+"?"))return
         setWorking(true);setError("")
-        try{await (await import("../device/send")).sendReport(stages,parts,sources,action,recipient)}
+        try{await (await import("../device/send")).sendReport(stages,parts,sources,action,recipient,"",p.email,p.docs.filter(d=>p.selected.includes(d.id)).map(d=>d.name).join(", "))}
         catch{setError("Report export failed. Check your connection and try again.")}
         finally{setWorking(false)}
       }}>{action}</button>)}</>:<p>Email requires a verified personal account and configured SMTP.</p>}</div>}
@@ -344,7 +346,7 @@ function ReviewPage({pasteButton,p,tool,locked,working,setWorking,library,upload
         if(!note){setMailError("Enter a message.");return}
         setWorking(true);setMailError("")
         try{
-          await (await import("../device/send")).sendReport(stages,parts,sources,"Email client",to,note)
+          await (await import("../device/send")).sendReport(stages,parts,sources,"Email client",to,note,p.email,p.docs.filter(d=>p.selected.includes(d.id)).map(d=>d.name).join(", "))
           setSent("Report sent to "+to);form.reset();client.current?.close()
         }catch(err){setMailError(err instanceof Error?err.message:"Could not send the report.")}
         finally{setWorking(false)}
