@@ -1,0 +1,22 @@
+.ax-seal{display:inline-block;flex:none;vertical-align:middle;overflow:visible}
+.axiom-logo .ax-seal{width:1.3em;height:1.3em;margin-right:.29em}
+body .axiom-logo{font-family:Georgia,serif;font-weight:500;letter-spacing:-.05em}
+body .axiom-logo span{color:#eac689;margin-top:.3em}
+body .access-form .axiom-logo span{color:#866023}
+.hz-nav .axiom-logo{font-size:21px}
+.hz-sign .axiom-logo{font-size:clamp(32px,4vw,52px)}
+
+
+.ax-contour{stroke-dasharray:100}
+body .contour-welcome{background:radial-gradient(ellipse at center,#103f37,#051b1b 76%);color:#fffaf1;font:48px Georgia;animation:axExit 3.2s both;pointer-events:none}
+.contour-welcome sup{font:16px system-ui;color:#ffdf9b}
+@media(prefers-reduced-motion:no-preference){
+ .ax-contour{animation:axInk 5s ease-in-out infinite}
+ .contour-welcome .ax-seal{animation:axAppear 1.35s both}
+ .contour-welcome .ax-contour{animation:axTrace 2.3s .1s ease-in-out both}
+ .contour-welcome span{animation:axAppear 1s 1.15s both}
+}
+@keyframes axInk{0%{stroke-dashoffset:100}45%,65%{stroke-dashoffset:0}100%{stroke-dashoffset:-100}}
+@keyframes axTrace{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
+@keyframes axAppear{from{opacity:0;transform:translateY(8px) scale(.94)}to{opacity:1;transform:none}}
+@keyframes axExit{0%,80%{opacity:1}100%{opacity:0;visibility:hidden}}

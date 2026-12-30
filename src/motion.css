@@ -1,0 +1,33 @@
+@keyframes axRise{from{opacity:0;translate:0 13px}to{opacity:1;translate:0 0}}
+@keyframes axScan{from{transform:translateX(-105%)}to{transform:translateX(320%)}}
+@keyframes axBeat{50%{scale:1.09;box-shadow:0 0 0 7px #52c59925}}
+@keyframes axAttach{from{opacity:0;scale:.86;rotate:-4deg}}
+@keyframes axTick{from{opacity:0;translate:0 7px;filter:blur(3px)}}
+@keyframes axLine{from{background-size:0% 100%}to{background-size:100% 100%}}
+@keyframes axPop{from{opacity:0;scale:.96;translate:0 14px}}
+@keyframes axWave{50%{scale:1 2.4}}
+@keyframes axSweep{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+.ax-bars{display:inline-flex;align-items:center;gap:3px;height:19px;margin-inline:8px}
+.ax-bars i{display:block;background:currentColor;width:3px;height:7px;border-radius:3px}
+.ax-processing,.reader-tabs button[data-processing=true],.report-card.current .report-head{position:relative;overflow:hidden}
+.ax-processing:after,.reader-tabs button[data-processing=true]:after,.report-card.current .report-head:after{content:"";position:absolute;left:0;bottom:0;width:34%;height:3px;background:linear-gradient(90deg,transparent,var(--tone,#16a57d),transparent);pointer-events:none}
+@media(prefers-reduced-motion:no-preference){
+.ax-bars i{animation:axWave .86s ease-in-out infinite}
+.ax-bars i:nth-child(2){animation-delay:-.22s}.ax-bars i:nth-child(3){animation-delay:-.44s}.ax-bars i:nth-child(4){animation-delay:-.66s}
+.ax-processing:after,.reader-tabs button[data-processing=true]:after,.report-card.current .report-head:after{animation:axScan 1.6s linear infinite}
+.mc-wait,.mc-thread .mc-msg:last-child,.answer-rich>:nth-child(-n+5),.mr-title,.mc-stage h1,.access-form,.report-copy,.twin-map+blockquote,.adm-banner,.adm-metrics button,.mc-library[open] section:nth-of-type(-n+6),.toast,.feedback-success{animation:axRise .38s ease-out backwards}
+:is(.adm-metrics,.answer-rich,.mc-library)>:nth-child(2){animation-delay:.06s}
+:is(.adm-metrics,.answer-rich,.mc-library)>:nth-child(3){animation-delay:.12s}
+:is(.adm-metrics,.answer-rich,.mc-library)>:nth-child(4){animation-delay:.18s}
+.mc-chips button,.report-state svg:not(.spin),.document-row .doc-icon{animation:axAttach .32s ease-out}
+.mc-library[open],.report-card,.mr-panel{animation:axPop .32s ease-out}
+.report-card.current .report-icon{animation:axBeat 1.5s ease-in-out infinite}
+.report-copy blockquote,.payment-ledger tbody,.twin-summary .ax-delta{animation:axSweep .45s ease-out}
+.twin-summary b,.adm-metrics button b{animation:axTick .32s ease-out;font-variant-numeric:tabular-nums}
+.mc-side button.active svg,.adm-tabs button[aria-selected=true] svg{animation:axAttach .38s ease-out}
+:is(.mc-actions,.adm-metrics,.reader-tabs,.mc-tools,.mc-library,.twin-map,.mc-side) button,.mr-run,.mc-send,.access-primary,.document-row{transition:translate .2s,box-shadow .2s,background-color .2s,scale .18s}
+:is(.mc-actions,.adm-metrics,.reader-tabs,.mc-tools,.mc-library,.twin-map) button:enabled:hover,.mr-run:enabled:hover,.access-primary:enabled:hover{translate:0 -2px;box-shadow:0 7px 18px #0c483318}
+.mc-side button:enabled:hover{translate:3px 0}
+:is(.mc,.admin-portal,.access,.mc-library) button:enabled:active{scale:.97}
+.mc-send:enabled:hover svg{translate:2px -2px}
+}

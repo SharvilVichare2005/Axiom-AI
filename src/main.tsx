@@ -6,6 +6,8 @@ import "@fontsource-variable/playfair-display";
 import "@fontsource-variable/playfair-display/wght-italic.css";
 import "./styles.css";
 import "./portals.css";
+import "./motion.css";
+import "./horizon.css";
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <React.Suspense fallback={<div className="opening">Opening Axiom...</div>}><App /></React.Suspense>

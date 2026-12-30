@@ -2,7 +2,7 @@ import WorkspaceAdminPanel from "../components/WorkspaceAdminPanel"
 import {Grid2X2,Menu,LogOut,ChevronRight,MessageSquare} from "lucide-react"
 import {useEffect,useState} from "react"
 import PortalAccess,{Wordmark,type Session} from "../components/PortalAccess"
-import {Orb} from "../components/Orb"
+import {ContourWelcome} from "../components/AxiomMark"
 import Device from "./Device"
 async function post(path:string,data={}){
  const r=await fetch("/api/"+path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(data)})
@@ -74,7 +74,7 @@ export default function Connected(){
 }
 function Portal(){
  const [welcome,reveal]=useState(false)
- useEffect(()=>{if(welcome){const timer=setTimeout(()=>reveal(false),1450);return ()=>clearTimeout(timer)}},[welcome])
+ useEffect(()=>{if(welcome){const timer=setTimeout(()=>reveal(false),3200);return ()=>clearTimeout(timer)}},[welcome])
  const [session,set]=useState<Session|null|undefined>(/verify=|reset=/.test(location.hash)?null:undefined)
  const [error,show]=useState("")
  useEffect(()=>{
@@ -88,5 +88,5 @@ function Portal(){
  async function logout(){try{await post("logout");location.reload()}catch{alert("Sign out failed. Please retry.")}}
  if(session===undefined)return <div className="opening">{error||"Opening Axiom..."}</div>
  if(!session)return <PortalAccess onSession={s=>{reveal(!matchMedia("(prefers-reduced-motion: reduce)").matches);set(s)}}/>
- return <>{welcome&&<div className="login-reveal" aria-hidden="true"><Orb welcome/><Wordmark/><span className="welcome-rule"/></div>}{session.user.role==="member"?<Device account={session.user.email} signOut={logout}/>:<Admin user={session.user} logout={logout}/>}</>
+ return <>{welcome&&<ContourWelcome/>}{session.user.role==="member"?<Device account={session.user.email} signOut={logout}/>:<Admin user={session.user} logout={logout}/>}</>
 }

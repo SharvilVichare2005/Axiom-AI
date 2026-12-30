@@ -8,7 +8,17 @@ Signed-in reviews default to **Cloud AI**. The browser coordinates four review s
 
 The Worker releases its database connection before inference. Hourly limits are 64 calls per user and 240 across the app. A review can require multiple calls. The [daily free allowance](https://developers.cloudflare.com/workers-ai/platform/pricing/) also applies. Owners can disable cloud inference under Models. Use Workers Observability for inference timings, outcomes and sampled traces.
 
+## Horizon interface
+
+The Contour logo draws itself after sign-in. The workspace uses animated backgrounds, translucent panels and progress indicators for the four review stages. The new animations respect the device's reduced-motion setting.
+
 ![AXIOMAI sign-in page](docs/portal.png)
+
+The following screenshots use a sample account.
+
+![Horizon chat workspace](docs/horizon-workspace.png)
+
+![M&A diligence and review agents](docs/horizon-ma.png)
 
 ## Review a contract
 

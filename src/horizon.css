@@ -1,0 +1,53 @@
+/* Horizon: animated contour lines, ink navigation and light reading surfaces. */
+:root{--hz-ink:#051b1b;--hz-mint:#a6f3c8;--hz-paper:#f4f8f5;--hz-sky:radial-gradient(ellipse at 50% 105%,#13605477,transparent 70%),#051b1b;--hz-waves:url("./horizon.svg")}
+body .access .access-art,body .mc .mc-main:not(.chatting):not(.mc-review),body .mr .mr-title,body .admin-portal .adm-banner,body .hz-hero,body .hz-sign{
+ background:var(--hz-waves) center bottom/115% 82% no-repeat,var(--hz-sky);color:#fffaf1}
+body .access-art :is(.celestial,.stardust),body .access-art:before,body .access-art:after,body .mr .mr-title:after{display:none}
+body .access-art .art-title em,body .access-art .axiom-logo svg,body .mc .mc-stage h1 em,body .hz-sign em,body .hz-hero em{color:var(--hz-mint)}
+body .access .access-body,body .mc .mc-main:is(.mc-review,.chatting),body .workspace-shell .main-area{background:var(--hz-paper)}
+body .mc .mc-side,body .workspace-shell .side-nav{background:linear-gradient(160deg,#0b3330,#051b1b 72%);border-right:1px solid #ffffff1c}
+body .mc .mc-side .mc-new,body .mc .mc-side .mc-new:hover,body .mc .mc-side button.active,body .workspace-shell .side-link.selected,body .hz-cta{background:#a6f3c8;color:#052520}
+body .mc .mc-main:not(.chatting):not(.mc-review)>header{background:#051b1bb3;color:#f7fff8;border-color:#ffffff21}
+body .mc .mc-main:not(.chatting):not(.mc-review)>header span,body .mc .mc-stage>p:not(.mc-error){color:#cae3d9}
+body .mc .mc-stage h1{color:#fffaf1;font-family:Georgia,serif}
+body .mc .mc-box,body .mc .mc-actions button{background:#fcfffd;color:#153c33;border-color:#bddbce;box-shadow:0 10px 30px #001e1712}
+body .mc .mc-box:focus-within{box-shadow:0 0 0 4px #89efbf47}
+body .mc .mc-actions button:hover{background:#d9fbea}
+body .mc .mr-title,body .admin-portal .adm-banner{border-radius:23px;box-shadow:0 12px 30px #143f3310}
+body .mc .mr-title :is(h1,h2,p),body .admin-portal .adm-banner :is(h1,h2,p){color:#fffaf1}
+body .mc .mr-panel,body .admin-portal .settings-card,body .mc-library[open],body .mr .report-card,body .admin-portal .adm-metrics button{border:1px solid #d5e6dd;border-radius:18px;background:white;color:#143d34;box-shadow:0 6px 26px #163e3108}
+body .mc .mr-run,body .access .access-primary,body .mc .mc-send,body .admin-portal .dark-button{background:#0c4d40;color:white;border-radius:14px}
+body .mc .reader-tabs button[aria-pressed=true],body .mc .twin-map button[aria-pressed=true]{box-shadow:inset 0 -3px var(--tone,#1b8568)}
+body .mc .twin-summary>div{border-radius:16px;border:1px solid #cde3da}
+body .mc .answer-rich blockquote{border-color:#218461;background:#ebf8f0;color:#103e33}
+body .mc-library[open] section{border-radius:12px;padding-inline:12px}
+body .mc-library[open] section:hover{background:#f0faf5}
+body .mc .chatting .mc-stage>p:not(.mc-error){color:#45685d}
+body .mc .mc-side button.active{box-shadow:inset 3px 0 #42bc8c}
+body .mc-main:not(.chatting):not(.mc-review) :is(.mc-note,.device-bar small){color:#cae3d9}
+body .mc .mr-title small{color:#a6f3c8}
+body .mc .mr-title>svg{visibility:hidden}
+body .mc .mc-main:not(.chatting):not(.mc-review) .mc-error{background:#fff1ec;padding:8px;border-radius:12px}
+/* A shared moving backdrop remains visible through each workspace layer. */
+body .hz-hero,body .mr .mr-title,body .admin-portal .adm-banner{text-shadow:0 2px 12px #051b1bcc}
+body .mc .mc-side,body .workspace-shell .side-nav{background:var(--hz-waves) center bottom/170% 28% no-repeat,linear-gradient(160deg,#0b3330,#051b1b 72%)}
+@media(prefers-reduced-motion:no-preference){:root{--hz-waves:url("./horizon-live.svg")}}
+body .hz-shell,body .mc .mc-main:is(.mc-review,.chatting),body .workspace-shell .main-area,body .access .access-body,body .mc-library[open]{
+ background:var(--hz-waves) center top/135% 52% repeat-y,var(--hz-waves) right -16vw top 20vh/160% 85% repeat-y,radial-gradient(ellipse at 15% 35%,#b1e9d5,transparent 52%),radial-gradient(ellipse at 85% 80%,#a6dece,transparent 58%),#edf8f2;
+ background-blend-mode:multiply,multiply,normal,normal,normal;color:#123932}
+body .hz-wrap .demo,body .mc .mr-panel,body .mr .report-card,body .admin-portal .settings-card,body .admin-portal .adm-metrics button,body .mc .mc-box,body .access .access-form,body .mc .reader-tabs button:not([aria-pressed=true]),body .mc .twin-summary>div,body .hz-wrap .demo button{background-color:rgba(255,255,255,.68);border-color:#ffffffdb;box-shadow:0 5px 24px #104d3810}
+body .mc .reader-tabs button[aria-pressed=true],body .mc .report-head{background:color-mix(in srgb,var(--wash,#def6ec) 70%,transparent)}
+body .mc .report-card .report-copy{background:#ffffff50}
+body .mc .mr,body .mc .reader-bar,body .mc .reader-tabs,body .mc .reader-body,body .workspace-shell .admin-portal{background-color:transparent}
+body .mc .mr .reader-bar,body .mc .mr .reader-tabs{backdrop-filter:blur(3px)}
+body .mc-main:is(.mc-review,.chatting) .mc-note,body .mc .mr>p{color:#34564d}
+@media(forced-colors:active),(prefers-reduced-transparency:reduce){body .mc .mc-main:is(.mc-review,.chatting),body .hz-shell,body .workspace-shell .main-area,body .access .access-body,body .mc-library[open]{background:#f4f8f5}}
+/* Keep scrolling available without a bright rail on Horizon panels. */
+@media (forced-colors:none){
+ .mc,.hz-shell,.workspace-shell,.access,.mc-library{scrollbar-width:thin;scrollbar-color:#579786 transparent}
+ :is(.mc,.hz-shell,.workspace-shell,.access,.mc-library) *{scrollbar-width:thin}
+ body :is(.mc-side,.side-nav,.hz-nav,.access-art,.mc-main:not(.chatting):not(.mc-review)){scrollbar-color:#83cbb6 transparent}
+ :is(.mc,.hz-shell,.workspace-shell,.access,.mc-library) ::-webkit-scrollbar{width:6px;height:6px}
+ :is(.mc,.hz-shell,.workspace-shell,.access,.mc-library) ::-webkit-scrollbar-track{background:transparent}
+ :is(.mc,.hz-shell,.workspace-shell,.access,.mc-library) ::-webkit-scrollbar-thumb{background:#579786;border-radius:10px}
+}

@@ -179,7 +179,7 @@ export function TimeMachine({id,api}:Props) {
       {ready && <><div className="twin-summary" aria-live="polite">
         {[before,after].map((item,index)=><div key={index}>
           <small>{index?"Proposed":"Baseline"} · Due {index?proposedDate:baselineDate}</small>
-          <b>{currency.format(item.charge)}</b>{item.days} days late
+          <b key={item.charge}>{currency.format(item.charge)}</b>{item.days} days late
           {!payments.length && item.parts.length>0 && <small>{item.parts.join(" + ")}</small>}
         </div>)}
         <div><small>Change in late charges</small><b>{currency.format(Math.abs(difference))}</b>

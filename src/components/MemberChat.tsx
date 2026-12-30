@@ -1,3 +1,4 @@
+import {AxiomMark} from "./AxiomMark"
 import Markdown from "react-markdown"
 import gfm from "remark-gfm"
 import { ClipboardPaste } from "lucide-react";
@@ -127,7 +128,7 @@ export default function MemberChat(chat: Props) {
     {menu && <button className="mc-mask" aria-label="Close navigation" onClick={()=>setMenu(false)}/>}
     <aside className={"mc-side"+(menu?" visible":"")}>
       <Wordmark/>
-      <button disabled={locked} className={!mode?"active":""} onClick={()=>{setMode(undefined);setMenu(false);}}><Sparkles size={18}/>Axiom AI Chat</button>
+      <button disabled={locked} className={!mode?"active":""} onClick={()=>{setMode(undefined);setMenu(false);}}><AxiomMark size={26}/>Axiom AI Chat</button>
       <h3>Document reviews</h3>
       {tools.map((t,i)=>{const Icon=icons[i];return <button key={t.key} disabled={locked} className={mode===t.key?"active":""} onClick={()=>{setMode(t.key);setMenu(false);}}><Icon size={18}/>{t.name}</button>})}
       {p.device?.connected&&<ReportHistory locked={locked} closeMenu={()=>setMenu(false)}/>}
@@ -149,7 +150,7 @@ export default function MemberChat(chat: Props) {
     </aside>
     <main className={"mc-main"+(mode?" mc-review":"")+(chatting&&!mode?" chatting":"")}>
       <header><button className="mc-menu" aria-label="Open navigation" onClick={()=>setMenu(true)}><Menu size={19}/></button>
-        <Sparkles size={17}/>{mode==="timeline"?"Legal Time Machine":review?.name || "Axiom AI Chat"}
+        <AxiomMark size={26}/>{mode==="timeline"?"Legal Time Machine":review?.name || "Axiom AI Chat"}
         <span>{p.device?.label ?? (p.demo ? "Shared demo · Sample files only" : p.ready===false ? "Document search" : mode==="timeline"?"Scenario lab":mode?"4 agents":"Legal assistant")}</span>
         {mode && <button className="mc-expand" aria-pressed={expanded}
           aria-label={expanded?"Restore sidebar":"Expand report"} title={expanded?"Restore sidebar (Esc)":"Expand report"}
@@ -165,7 +166,7 @@ export default function MemberChat(chat: Props) {
         <div className="mr-panel">
           <strong>{p.docs.find(d=>d.id===selected[0])?.name || "Choose one agreement"}</strong>
           <div className="mr-tools">
-            <button disabled={locked} onClick={()=>file.current?.click()}><Paperclip size={16}/>{p.uploading?"Uploading...":"Upload"}</button>
+            <button className={p.uploading?"ax-processing":""} disabled={locked} onClick={()=>file.current?.click()}><Paperclip size={16}/>{p.uploading?"Uploading...":"Upload"}</button>
             {pasteButton}
             <button disabled={locked} onClick={library}><Files size={16}/>My files</button>
           </div>
@@ -174,12 +175,12 @@ export default function MemberChat(chat: Props) {
       </section> : review ? <ReviewPage key={review.key+":"+p.selected.join(",")} pasteButton={pasteButton} p={p} tool={review} locked={locked} working={working} setWorking={setWorking} library={library} upload={()=>file.current?.click()} toggle={toggle}/> : <>
       {chatting ? <div className="mc-thread" ref={thread}>
         {p.messages.map((m,i)=><article key={i} className={"mc-msg "+m.role}>
-          {m.role==="assistant" && <b><Sparkles size={16}/> Axiom AI</b>}
+          {m.role==="assistant" && <b><AxiomMark size={26}/> Axiom AI</b>}
           {m.role==="assistant"?<div className="answer-rich"><Markdown remarkPlugins={[gfm]} disallowedElements={["img"]}>{m.content}</Markdown></div>:<p>{m.content}</p>}
           {m.sources?.some(s=>s.excerpt) && <details><summary>Source passages ({m.sources.length})</summary>
             {m.sources.map((s,j)=><blockquote key={j}><strong>{s.label}</strong>{s.excerpt}</blockquote>)}</details>}
         </article>)}
-        {p.busy && p.messages.at(-1)?.role==="user" && <div className="mc-wait" role="status"><LoaderCircle className="spin" size={16}/> {p.selected.length?"Reading your documents…":"Thinking…"}</div>}
+        {p.busy && p.messages.at(-1)?.role==="user" && <div className="mc-wait" role="status"><span className="ax-bars" aria-hidden="true"><i/><i/><i/><i/></span> {p.selected.length?"Reading your documents…":"Thinking…"}</div>}
       </div> : null}
       <div className="mc-stage">
         {!chatting && <><Orb/><h1>How can I <em>help?</em></h1>
@@ -193,7 +194,7 @@ export default function MemberChat(chat: Props) {
             onChange={e=>{p.setQuery(e.target.value);setMinimum(0);}}
             onKeyDown={e=>{if(e.key==="Enter" && !e.shiftKey && !e.nativeEvent.isComposing){e.preventDefault();submit();}}}/>
           <div className="mc-tools">
-            <button onClick={()=>file.current?.click()} disabled={locked || p.selected.length>=5}><Paperclip size={16}/>{p.uploading?"Uploading…":"Upload"}</button>
+            <button className={p.uploading?"ax-processing":""} onClick={()=>file.current?.click()} disabled={locked || p.selected.length>=5}><Paperclip size={16}/>{p.uploading?"Uploading…":"Upload"}</button>
             {pasteButton}
             <button onClick={library} disabled={locked}><Files size={16}/>My files{p.selected.length?" ("+p.selected.length+")":""}</button>
             <button className="mc-send" aria-label={p.busy?"Stop":needsFiles?"Choose files":"Send"} onClick={p.busy?p.stop:submit}
@@ -299,7 +300,7 @@ function ReviewPage({pasteButton,p,tool,locked,working,setWorking,library,upload
       <p>PDF (including English scans), DOCX, TXT or Markdown · Up to 5 files</p>
       <div className="mc-chips">{p.docs.filter(d=>p.selected.includes(d.id)).map(d=><button key={d.id} disabled={locked} onClick={()=>toggle(d.id)}><FileText size={14}/><span>{d.name}</span><X size={14}/></button>)}</div>
       <div className="mr-tools">
-        <button disabled={locked||p.selected.length>=5} onClick={upload}><Paperclip size={16}/>{p.uploading?"Uploading…":"Upload"}</button>
+        <button className={p.uploading?"ax-processing":""} disabled={locked||p.selected.length>=5} onClick={upload}><Paperclip size={16}/>{p.uploading?"Uploading…":"Upload"}</button>
         {pasteButton}
         <button disabled={locked} onClick={library}><Files size={16}/>My files</button>
         {working&&step!==4?<button onClick={()=>request.current?.abort()}>Stop</button>:<button className="mr-run" disabled={locked||p.selected.length<required} onClick={run}><Sparkles size={16}/>{step===4?"Run again":"Start review"}</button>}
@@ -310,7 +311,7 @@ function ReviewPage({pasteButton,p,tool,locked,working,setWorking,library,upload
       <button aria-pressed={all} onClick={()=>setAll(!all)}>{all?"Focused view":"Compare agents"}</button>
     </div>
     <nav aria-label="Review agents" className="reader-tabs">
-      {stages.map((name,i)=><button key={name} className={"tone-"+i} aria-pressed={!all&&focus===i}
+      {stages.map((name,i)=><button key={name} data-processing={step===i&&!parts[i]} className={"tone-"+i} aria-pressed={!all&&focus===i}
         onClick={()=>{setFocus(i);setAll(false)}}>
         <span>0{i+1}</span><b>{name}</b>
         <small>{parts[i]?needsReview(parts[i])?"Needs review":<><Check size={13}/>Complete</>:step===i?<><LoaderCircle className="spin" size={13}/>Running</>:step<0?"Ready":"Waiting"}</small>

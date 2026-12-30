@@ -1,3 +1,4 @@
+import {AxiomMark} from "./AxiomMark"
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight, Building2, Eye, EyeOff, Landmark, LoaderCircle, LockKeyhole,
@@ -10,7 +11,7 @@ export type Session = {
 };
 
 export function Wordmark() {
-  return <span className="axiom-logo"><Landmark strokeWidth={1.55} size={34} />Axiom <span>AI</span></span>;
+  return <span className="axiom-logo"><AxiomMark/>Axiom <span>AI</span></span>;
 }
 
 export default function PortalAccess({ onSession }: {
