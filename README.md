@@ -1,6 +1,8 @@
 # AXIOMAI
 
-[Open the user portal](https://axiomai.pages.dev/) | [Admin sign-in](https://axiomai.pages.dev/admin)
+[Live website - https://axiomai.pages.dev](https://axiomai.pages.dev/) | [Admin sign-in](https://axiomai.pages.dev/admin)
+
+**Needs review** means some findings were withheld or evidence needs checking. Compare the cited terms with the original before using a recommendation. Payment regression tests cover payer and payee roles, receipt deadlines and annual simple interest.
 
 AXIOMAI helps reviewers trace contract risks back to the words of the agreement. Cloudflare Workers handles sessions, public URL imports and email delivery. Nhost PostgreSQL stores portal accounts and review history.
 
