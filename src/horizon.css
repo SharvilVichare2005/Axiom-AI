@@ -51,3 +51,16 @@ body .mc-main:is(.mc-review,.chatting) .mc-note,body .mc .mr>p{color:#34564d}
  :is(.mc,.hz-shell,.workspace-shell,.access,.mc-library) ::-webkit-scrollbar-track{background:transparent}
  :is(.mc,.hz-shell,.workspace-shell,.access,.mc-library) ::-webkit-scrollbar-thumb{background:#579786;border-radius:10px}
 }
+/* One continuous Horizon behind every authentication state. */
+body main.access{display:block;height:100dvh;background:var(--hz-waves) center/100% 100% no-repeat,var(--hz-sky);overflow:hidden}
+body main.access::before{display:none}
+body main.access .access-body{height:100%;margin:0;padding:clamp(14px,3vh,40px) 16px;background:none;animation:none;overflow:auto}
+body main.access .access-form{box-sizing:border-box;width:min(100%,484px);padding:clamp(20px,3vh,34px) clamp(18px,4vw,42px);background:linear-gradient(145deg,#f6fff5dd,#d9f7eba8);backdrop-filter:blur(6px);border:1px solid #ffffff99;box-shadow:0 24px 90px #00171666,inset 0 1px #fffe;--muted:#334e47}
+body main.access .access-form>.axiom-logo{display:flex;justify-content:center;margin:0 auto 14px;font-size:27px;color:#0a4438}
+body main.access .access-form>.axiom-logo span{color:#795525}
+body main.access .access-form h1{text-align:center;font-size:clamp(30px,4vh,40px)}
+body main.access .access-form h1+p{text-align:center;margin-bottom:16px}
+body main.access .field{background:#ffffffc9;border-color:#355c504a}
+body main.access .access-switch a{color:#0a493c}
+@media(max-width:600px){body main.access{background-size:155% 100%,cover}}
+@media(prefers-reduced-transparency:reduce){body main.access .access-form{background:#edf8f2}}

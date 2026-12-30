@@ -110,14 +110,6 @@ export default function PortalAccess({ onSession }: {
 
   return (
     <main className="access">
-      <div className="access-art">
-        <div className="celestial" aria-hidden="true">
-          <span className="orbit" /><span className="orbit inner" />
-        </div>
-        <div className="stardust" aria-hidden="true" />
-        <Wordmark />
-        <div className="art-title">Legal intelligence.<br /><em>Clearer decisions.</em></div>
-      </div>
       <div className="access-body">
         <form className="access-form" key={recover?"recover":mode} onSubmit={(event) => {
           event.preventDefault();
@@ -133,6 +125,7 @@ export default function PortalAccess({ onSession }: {
           }
           void authenticate(false, event.currentTarget);
         }}>
+          <Wordmark/>
           {notice&&<p role="status">{notice}</p>}
           {recover?<><span className="eyebrow">{admin?"Admin":"User"} portal</span><h1>Reset password</h1>
           {invitation.has("reset")?<><p>Use at least 12 characters with uppercase, lowercase, a number and a symbol.</p><label>New password<span className="field"><LockKeyhole/><input type="password" required name="password" autoComplete="new-password" minLength={12} maxLength={256}/></span></label></>:<label>Account email<span className="field"><Mail/><input type="email" required name="email"/></span></label>}

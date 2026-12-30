@@ -12,7 +12,11 @@ The Worker releases its database connection before inference. Hourly limits are 
 
 The Contour logo draws itself after sign-in. The workspace uses animated backgrounds, translucent panels and progress indicators for the four review stages. The new animations respect the device's reduced-motion setting.
 
-![AXIOMAI sign-in page](docs/portal.png)
+Both portals center a translucent sign-in form over the full-screen Horizon animation.
+
+![User sign-in](docs/portal.png)
+
+![Admin sign-in](docs/admin-login.png)
 
 The following screenshots use a sample account.
 
