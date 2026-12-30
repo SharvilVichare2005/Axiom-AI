@@ -17,6 +17,7 @@ export function timeline(text:string){
 }
 type Emit=(e:object)=>void;
 const rules=[
+  [/\b(?:report|notify|notification)\b[^.!?]{0,160}\bwithin\s+\d+\s+(?:(?:business|calendar)\s+)?(?:hours?|days?)\b/i,"Reporting deadline","A delayed escalation could leave too little time to report within the stated window.","Record the triggering event and time, assign a reporting contact and backup, and retain proof of delivery before the quoted deadline."],
   [/\b(?:renew\w*|extend\w*)\b/i,"Renewal","Could a missed notice lock the parties into another term?","Record the opt-out deadline and require written confirmation of pricing before renewal."],
   [/\b(?:arbitrat\w*|jurisdiction|governing law)\b/i,"Disputes","Could the forum or procedure make enforcement impractical?","Confirm the governing law, forum, notice process and responsibility for costs."],
   [/\b(?:exclusive|perpetual|irrevocable|copyright|licen[cs]\w*)\b/i,"Usage rights","Could rights survive beyond the intended project?","Define permitted uses, duration, territory and treatment of pre-existing work."],

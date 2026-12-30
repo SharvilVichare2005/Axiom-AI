@@ -28,6 +28,10 @@ The following screenshots use a sample account.
 
 ![M&A diligence and review agents](docs/horizon-ma.png)
 
+![Live four-agent review of a fictional 12-page hosting agreement](docs/live-review.png)
+
+The overview includes up to 24 source excerpts containing figures. Compare those excerpts with the surrounding agreement. The reporting checklist flags time-sensitive notice duties separately from model findings. A completed review can still require manual verification.
+
 ## Review a contract
 
 1. Register with a workspace ID and open the newest verification link in the same browser within 30 minutes.

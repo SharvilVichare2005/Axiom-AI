@@ -18,6 +18,7 @@ export function checkFinding(item:Finding, passages:Passage[], stage:number, ris
   const quote = normalize(item.quote);
   const finding = normalize(item.finding);
   if (!source || quote.length<8 || !normalize(source.text).includes(quote) || !finding) return false;
+  if (/\b(?:penalt(?:y|ies)|fines?)\b/i.test(finding) && !/\b(?:penalt(?:y|ies)|fines?)\b/i.test(quote)) return false;
   // Reject role reversals and unsupported remedies even when the model approves them.
   if (/\b(?:payment|invoice|interest)\b/i.test(quote)) {
     if (/\bpayee\s+(?:(?:shall|must|should|will|to)\s+)?(?:make (?:the )?payment|pay\b)|\bpayer\s+(?:(?:shall|must|should|will|may|not)\s+)*charge\b/i.test(finding)) return false;
@@ -108,7 +109,9 @@ export function explicitRisks(passages:Passage[]): Finding[]{
   ];
   const results:Finding[]=[];
   for(const p of passages){
-    for(const quote of normalize(p.text).split(/(?<=[.!?])\s+/)){
+    // Keep wrapped lines together, but separate PDF headings from clause text.
+    const lines=p.text.replace(/(?:^|\n)[ \t]*(?:Payment|Interest|Fees|Payment terms|Late interest|Late payment interest)\s*\n(?=The invoice amount is |Payment is due |Late payment interest is )/gi,"\n");
+    for(const quote of lines.split(/(?<=[.!?])\s+|\n(?=The invoice amount is |Payment is due |Late payment interest is )/).map(normalize)){
       if(/\b(?:unless|except|notwithstanding|may not|must not|does not|cannot)\b/i.test(quote)) continue;
       for(const [pattern,finding] of rules){
         if(pattern.test(quote)) results.push({source:p.id,quote,finding,risk:""});
@@ -123,7 +126,9 @@ export function explicitRisks(passages:Passage[]): Finding[]{
 export function paymentEvidence(passages:Passage[],stage:number,risks:Finding[]):Finding[]{
   const out:Finding[]=[];
   for(const p of passages){
-    for(const quote of normalize(p.text).split(/(?<=[.!?])\s+/)){
+    // Keep wrapped lines together, but separate PDF headings from clause text.
+    const lines=p.text.replace(/(?:^|\n)[ \t]*(?:Payment|Interest|Fees|Payment terms|Late interest|Late payment interest)\s*\n(?=The invoice amount is |Payment is due |Late payment interest is )/gi,"\n");
+    for(const quote of lines.split(/(?<=[.!?])\s+|\n(?=The invoice amount is |Payment is due |Late payment interest is )/).map(normalize)){
       const amount=/^The invoice amount is ([A-Z]{3} [\d,]+(?:\.\d+)?) excluding taxes\.$/.exec(quote);
       const due=/^Payment is due within (\d+ (?:calendar|business) days) of receipt\.$/i.exec(quote);
       const rate=/^Late payment interest is (\d+(?:\.\d+)?% (?:per annum|per month)), calculated as simple interest on the unpaid amount using a (36[056]-day year)\.$/i.exec(quote);
@@ -150,4 +155,17 @@ export function paymentEvidence(passages:Passage[],stage:number,risks:Finding[])
     }
   }
   return out;
+}
+
+// A bounded, verbatim index, independent of the model's approval decisions.
+export function numericIndex(passages:Passage[]){
+  const rows:string[]=[];
+  for(const p of passages){
+    for(const sentence of p.text.split(/(?<=[.!?])\s+|\n\s*\n/).map(normalize)){
+      if(!/(?:\b(?:INR|USD|GBP|EUR)\s*[\d,]+|[$\u20ac\u00a3\u20b9]\s*\d|\d\s*%|\d+\s+(?:(?:business|calendar|working)\s+)?(?:hours?|days?|weeks?|months?|years?)\b)/i.test(sentence))continue;
+      if(rows.length===24)return rows.concat("Additional figures may appear in the original.");
+      rows.push("> "+sentence+" ["+p.id+"]");
+    }
+  }
+  return rows;
 }

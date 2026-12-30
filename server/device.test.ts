@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {checkFinding} from "./evidence-check.js";
+import {numericIndex,paymentEvidence,checkFinding} from "./evidence-check.js";
 import {chooseMode,modelFor} from "../src/device/modes.js";
 import {runReview} from "./member-review.js";
 import {prebuiltAppConfig} from "@mlc-ai/web-llm";
@@ -52,4 +52,19 @@ test("payment evidence survives missing model output and rejects reversed roles"
   for(const finding of ["The payee shall make payment.","The payer shall not charge interest.","The payer faces penalties.","Interest is 12% per month."]){
     assert.equal(checkFinding({source:1,quote:text,finding,risk:""},[{id:1,name:"Terms",text,start:0,documentId:1}],1,[]),false);
   }
+});
+
+test("PDF headings and wrapped lines preserve quoted figures even if AI skips them",()=>{
+  const text="Schedule B\nPayment\nThe invoice amount is USD 245,000 excluding taxes.\nInterest\nLate payment interest is 1.5% per month, calculated as simple interest on the unpaid amount using a 365-day year.\nNotice\nEither party may terminate on 60 calendar\ndays of written notice.";
+  const source=[{id:7,name:"Sample",text,start:0,documentId:1}];
+  assert.equal(paymentEvidence(source,0,[]).length,2);
+  const rows=numericIndex(source);
+  assert.equal(rows.length,3);
+  assert.match(rows[1],/1.5% per month/);
+  assert.match(rows[2],/60 calendar days of written notice. \[7\]/);
+});
+
+test("incident reporting obligations do not imply contractual penalties",()=>{
+  const text="The provider must report unauthorized access within 48 hours of discovery.";
+  assert.equal(checkFinding({source:1,quote:text,finding:"Missing this deadline could lead to penalties.",risk:""},[{id:1,name:"Terms",text,start:0,documentId:1}],2,[]),false);
 });

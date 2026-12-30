@@ -63,7 +63,7 @@ const tasks = [
 ];
 
 import {z} from "zod";
-import {paymentEvidence, explicitRisks, checkFinding, findingSchema, renderFinding, uncovered, type Finding, type Passage} from "./evidence-check.js";
+import {numericIndex, paymentEvidence, explicitRisks, checkFinding, findingSchema, renderFinding, uncovered, type Finding, type Passage} from "./evidence-check.js";
 
 const verdictSchema=z.object({approved:z.array(z.number().int())});
 type Infer=(system:string,input:string,format:object)=>Promise<string>;
@@ -195,6 +195,10 @@ export async function runReview(mode:Mode, docs:Parameters<typeof retrieveChunks
       const blocks=[summary,...accepted.map(f=>renderFinding(f,index))];
       if(!accepted.length) blocks.push("No findings passed both checks. Review the original before drawing conclusions.");
       if(gaps.length) blocks.push(index===1?"### Original text needing review":"### Unresolved risks",...gaps);
+      if(index===0){
+        const figures=numericIndex(passages);
+        if(figures.length)blocks.splice(1,0,"### Amounts, rates and deadlines","Source excerpts for manual review. Check surrounding conditions.",...figures);
+      }
       const content=blocks.join("\n\n");
       const takeaway=accepted[0]?.finding || "Manual review needed.";
       emit({index,content,brief:takeaway});
