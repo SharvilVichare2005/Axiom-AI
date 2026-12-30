@@ -12,7 +12,11 @@ export async function generate(profile:Profile,system:string,input:string,signal
     if(!r.ok)throw Error(data.error||"Cloud unavailable. Choose a local mode.")
     return data.answer
   }
-  if(busy) throw Error("Wait for the current analysis to finish.");
+  while(busy){
+    status("Waiting for on-device AI…")
+    await new Promise(resolve=>setTimeout(resolve,250))
+    signal.throwIfAborted()
+  }
   const model=modelFor(profile,!!schema);
   const w=worker??=new Worker(new URL("./model.worker.ts",import.meta.url),{type:"module"});
   busy=true;

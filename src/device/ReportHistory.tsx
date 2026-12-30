@@ -33,7 +33,7 @@ export function ReportHistory({locked,closeMenu}:{locked:boolean,closeMenu:()=>v
    finally{setBusy(false)}
  }
  return <>
- <button disabled={locked||busy} onClick={()=>{closeMenu();select(undefined);list([]);next(false);dialog.current?.showModal();void request("history")}}><History size={18}/>Report history</button>
+ <button title="Report history" disabled={locked||busy} onClick={()=>{closeMenu();select(undefined);list([]);next(false);dialog.current?.showModal();void request("history")}}><History size={18}/>Report history</button>
  {createPortal(<dialog ref={dialog} className="mc-library mc-paste" aria-label="Report history">
  <header>Report history<button aria-label="Close history" onClick={()=>dialog.current?.close()}><X size={18}/></button></header>
  <div style={{overflowY:"auto",maxHeight:"65dvh",padding:"0 4px"}}>

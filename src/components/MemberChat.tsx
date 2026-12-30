@@ -72,7 +72,11 @@ export default function MemberChat(chat: Props) {
   const select=(ids:number[])=>{ if(mode==="timeline") ids=ids.slice(-1);
     if(mode) setFiles(old=>({...old,[mode]:ids})); else chat.select(ids); };
   const p={...chat,selected,select};
-  const [working,setWorking]=useState(false);
+  const [jobs,setJobs]=useState<Partial<Record<Mode,boolean>>>({})
+  const [rail,fold]=useState(()=>localStorage.getItem("axiom-rail")==="1")
+  const working=!!review&&!!jobs[review.key]
+  const anyReview=Object.values(jobs).some(Boolean)
+  const timelineId=files.timeline?.find(id=>chat.docs.some(d=>d.id===id))
   const pasteDialog = useRef<HTMLDialogElement>(null);
   const [agreement,setAgreement] = useState("");
   const [title,setTitle] = useState("");
@@ -92,13 +96,17 @@ export default function MemberChat(chat: Props) {
   const input = useRef<HTMLTextAreaElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const thread = useRef<HTMLDivElement>(null);
-  const locked = working || p.busy || p.loading || p.uploading;
+  const locked = working || (!mode && p.busy) || p.loading || p.uploading;
   const matches = p.docs.filter(d=>d.name.toLowerCase().includes(search.toLowerCase()));
+  const [admin,showAdmin]=useState(!!chat.adminView)
   const chatting = p.messages.length > 0;
   useEffect(()=>{
     const el=thread.current;
-    if (el) el.scrollTop=el.scrollHeight;
-  },[p.messages]);
+    if (!el||mode||admin) return
+    const last=el.querySelector<HTMLElement>(".mc-msg:last-of-type")
+    if(last&&p.messages.at(-1)?.role==="assistant")el.scrollTop+=last.getBoundingClientRect().top-el.getBoundingClientRect().top-10
+    else el.scrollTop=el.scrollHeight;
+  },[p.messages,mode,admin]);
   const [saved,setSaved]=useState<{id:string;filename:string;created_at:string}[]>([]);
   const [archiveError,setArchiveError]=useState(false);
   const pasteButton = <button disabled={locked || selected.length>=5} onClick={()=>pasteDialog.current?.showModal()}>
@@ -125,7 +133,7 @@ export default function MemberChat(chat: Props) {
     if (needsFiles) return p.docs.length ? library() : file.current?.click();
     if (!locked && p.query.trim()) {p.send(p.query === actions[1][2]); setMinimum(0);}
   }
-  const [admin,showAdmin]=useState(!!chat.adminView)
+
   const [intro,replay]=useState(0)
   useEffect(()=>{
     if(!intro)return
@@ -139,33 +147,34 @@ export default function MemberChat(chat: Props) {
     {chat.device?.connected&&<nav className="axiom-top" aria-label="Workspace shortcuts">
       <Wordmark/>
       <button onClick={()=>replay(n=>n+1)}>Replay intro</button>
-      <button disabled={locked} aria-pressed={!admin&&!mode&&!chatting} onClick={()=>{navigate();requestAnimationFrame(()=>document.querySelector(".mc-main")?.scrollTo(0,0))}}>Workspace</button>
-      <button disabled={locked} aria-pressed={!admin&&!!review} onClick={()=>navigate("full")}>Agent review</button>
-      <button disabled={locked} aria-pressed={!admin&&!mode&&chatting} onClick={()=>{navigate();requestAnimationFrame(()=>input.current?.focus())}}>AI chat</button>
+      <button aria-pressed={!admin&&!mode&&!chatting} onClick={()=>{navigate();requestAnimationFrame(()=>document.querySelector(".mc-main")?.scrollTo(0,0))}}>Workspace</button>
+      <button aria-pressed={!admin&&!!review} onClick={()=>navigate("full")}>Agent review{anyReview?" …":""}</button>
+      <button aria-pressed={!admin&&!mode&&chatting} onClick={()=>{navigate();requestAnimationFrame(()=>input.current?.focus())}}>AI chat{p.busy?" …":""}</button>
       <button disabled={locked||selected.length>=5} onClick={()=>{showAdmin(false);setMenu(false);file.current?.click()}}>Upload</button>
-      <button disabled={locked} aria-pressed={!admin&&mode==="timeline"} onClick={()=>navigate("timeline")}>Time Machine</button>
-      <ReportHistory locked={locked} closeMenu={()=>setMenu(false)}/>
-      {chat.adminView&&<button disabled={locked} aria-pressed={admin} onClick={()=>{setMenu(false);showAdmin(true)}}>Admin</button>}
+      <button aria-pressed={!admin&&mode==="timeline"} onClick={()=>navigate("timeline")}>Time Machine</button>
+      <ReportHistory locked={false} closeMenu={()=>setMenu(false)}/>
+      {chat.adminView&&<button aria-pressed={admin} onClick={()=>{setMenu(false);showAdmin(true)}}>Admin</button>}
     </nav>}
     {intro>0&&<ContourWelcome key={intro}/>}
     {admin&&chat.adminView?.(()=>navigate())}
-    <div style={admin?{display:"none"}:undefined} className={expanded?"mc mc-expanded":"mc"}>
+    <div style={admin?{display:"none"}:undefined} className={"mc"+(expanded?" mc-expanded":"")+(rail?" mc-rail":"")}>
     {menu && <button className="mc-mask" aria-label="Close navigation" onClick={()=>setMenu(false)}/>}
     <aside className={"mc-side"+(menu?" visible":"")}>
       <Wordmark/>
-      <button disabled={locked} className={!mode?"active":""} onClick={()=>{setMode(undefined);setMenu(false);}}><AxiomMark size={26}/>Axiom AI Chat</button>
+      <button className="rail-toggle" title={rail?"Expand sidebar":"Collapse sidebar"} aria-label={rail?"Expand sidebar":"Collapse sidebar"} onClick={()=>{localStorage.setItem("axiom-rail",rail?"0":"1");fold(!rail)}}><Menu size={18}/>{rail?"":"Collapse sidebar"}</button>
+      <button title="Axiom AI Chat" className={!mode?"active":""} onClick={()=>{setMode(undefined);setMenu(false);}}><AxiomMark size={26}/>Axiom AI Chat</button>
       <h3>Document reviews</h3>
-      {tools.map((t,i)=>{const Icon=icons[i];return <button key={t.key} disabled={locked} className={mode===t.key?"active":""} onClick={()=>{setMode(t.key);setMenu(false);}}><Icon size={18}/>{t.name}</button>})}
-      {p.device?.connected&&<ReportHistory locked={locked} closeMenu={()=>setMenu(false)}/>}
+      {tools.map((t,i)=>{const Icon=icons[i];return <button title={t.name} key={t.key} className={mode===t.key?"active":""} onClick={()=>{setMode(t.key);setMenu(false);}}><Icon size={18}/>{t.name}</button>})}
+      {p.device?.connected&&<ReportHistory locked={false} closeMenu={()=>setMenu(false)}/>}
       <h3>Intelligence</h3>
-      <button disabled={locked} className={mode==="timeline"?"active":""} onClick={()=>{setMode("timeline");setMenu(false);}}>
+      <button title="Legal Time Machine" className={mode==="timeline"?"active":""} onClick={()=>{setMode("timeline");setMenu(false);}}>
         <History size={18}/>Legal Time Machine
       </button>
       <hr/>
-      <button className="mc-new" onClick={newChat} disabled={locked}><Plus size={18}/>New chat</button>
-      <button onClick={library} disabled={locked}><Files size={18}/>{p.device?.connected?"Past documents":"My documents"} <small>{p.docs.length}</small></button>
+      <button title="New chat" className="mc-new" onClick={newChat} disabled={p.busy||p.uploading}><Plus size={18}/>New chat</button>
+      <button title="My documents" onClick={library} disabled={locked}><Files size={18}/>{p.device?.connected?"Past documents":"My documents"} <small>{p.docs.length}</small></button>
       <h3>Recent chats</h3>
-      <nav>{p.history.map(h=><button key={h.id} title={h.title} className={p.active===h.id?"active":""} disabled={locked}
+      <nav>{p.history.map(h=><button key={h.id} title={h.title} className={p.active===h.id?"active":""} disabled={p.busy||p.uploading}
         onClick={()=>{setMenu(false);setMinimum(0);setMode(undefined);p.open(h.id);}}><MessageSquare size={15}/><span>{h.title}</span></button>)}
         {!p.history.length && <p>Your conversations will appear here.</p>}
       </nav>
@@ -184,8 +193,8 @@ export default function MemberChat(chat: Props) {
           <b>{expanded?"Exit full screen":"Full screen"}</b>
         </button>}
       </header>
-      {p.device?.controls(locked,id=>select([...selected,id]),!!mode)}
-      {mode==="timeline" ? <section className="mr twin">
+      {p.device?.controls(locked||anyReview||p.busy,id=>select([...selected,id]),!!mode)}
+      <div hidden={mode!=="timeline"}><section className="mr twin">
         <div className="mr-title"><div><small>AXIOM AI / INTELLIGENCE</small><h1>Legal Time Machine</h1>
           <p>Trace a missed payment through your agreement and compare possible changes.</p></div><Blueprint index={2}/></div>
         <div className="mr-panel">
@@ -196,9 +205,14 @@ export default function MemberChat(chat: Props) {
             <button disabled={locked} onClick={library}><Files size={16}/>My files</button>
           </div>
         </div>
-        {selected[0] && <TimeMachine key={selected[0]} id={selected[0]} api={p.api}/>}
-      </section> : review ? <ReviewPage key={review.key+":"+p.selected.join(",")} pasteButton={pasteButton} p={p} tool={review} locked={locked} working={working} setWorking={setWorking} library={library} upload={()=>file.current?.click()} toggle={toggle}/> : <>
-      {chatting ? <div className="mc-thread" ref={thread}>
+        {timelineId && <TimeMachine key={timelineId} id={timelineId} api={p.api}/>}
+      </section></div>
+      {tools.map(tool=>{
+        const ids=(files[tool.key]||[]).filter(id=>chat.docs.some(d=>d.id===id))
+        if(mode!==tool.key&&!ids.length)return null
+        return <div key={tool.key} hidden={mode!==tool.key}><ReviewPage key={ids.join(",")} pasteButton={pasteButton} p={{...p,selected:ids}} tool={tool} locked={locked} working={!!jobs[tool.key]} setWorking={value=>setJobs(old=>({...old,[tool.key]:value}))} library={library} upload={()=>file.current?.click()} toggle={toggle}/></div>
+      })}
+      {!mode&&<>{chatting ? <div className="mc-thread" ref={thread}>
         {p.messages.map((m,i)=><article key={i} className={"mc-msg "+m.role}>
           {m.role==="assistant" && <b><AxiomMark size={26}/> Axiom AI</b>}
           {m.role==="assistant"?<div className="answer-rich"><Markdown remarkPlugins={[gfm]} disallowedElements={["img"]}>{m.content}</Markdown></div>:<p>{m.content}</p>}
@@ -257,7 +271,7 @@ export default function MemberChat(chat: Props) {
           <button aria-pressed={p.selected.includes(d.id)} disabled={locked || (p.selected.length>=5&&!p.selected.includes(d.id))}
             onClick={()=>toggle(d.id)}>{p.selected.includes(d.id)?<Check size={17}/>:<FileText size={17}/>}{d.name}{d.source&&<small style={{overflowWrap:"anywhere"}}>{d.source}</small>}</button>
           {p.device?.connected&&<button onClick={()=>import("../device/Library").then(m=>m.download(d.id,d.name,"file"))}>Download</button>}
-          <button aria-label={"Delete "+d.name} disabled={locked} onClick={()=>p.remove(d.id)}><Trash2 size={15}/></button>
+          <button aria-label={"Delete "+d.name} disabled={locked||anyReview||p.busy} onClick={()=>p.remove(d.id)}><Trash2 size={15}/></button>
         </div>)}
         {!matches.length && <p>{search?"No matching files.":"Upload a PDF, DOCX, TXT or Markdown file to get started."}</p>}</div>
         <footer><button onClick={()=>{dialog.current?.close();file.current?.click();}} disabled={locked||p.selected.length>=5}><Plus size={16}/>Upload</button>
