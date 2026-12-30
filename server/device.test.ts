@@ -36,3 +36,20 @@ test("the risk agent cannot treat a bare price or date as a risk",()=>{
     assert.equal(checkFinding(item,docs,2,[]),false);
   }
 });
+
+test("payment evidence survives missing model output and rejects reversed roles",async()=>{
+  const text="The invoice amount is INR 120,000 excluding taxes. Payment is due within 30 calendar days of receipt. Late payment interest is 12% per annum, calculated as simple interest on the unpaid amount using a 365-day year.";
+  const report=await runReview("full",[{id:1,name:"Terms",text}],async system=>{
+    if(system.startsWith("Audit"))return '{"approved":[1,2,3]}';
+    return system.startsWith("Draft")?'{"solutions":[]}':'{"findings":[]}';
+  },()=>{},new AbortController().signal,2);
+  for(const section of report.sections){
+    assert.match(section,/3 source-linked/);
+    assert.match(section,/12% per annum/);
+    assert.match(section,/30 calendar days/);
+    assert.match(section,/120,000/);
+  }
+  for(const finding of ["The payee shall make payment.","The payer shall not charge interest.","The payer faces penalties.","Interest is 12% per month."]){
+    assert.equal(checkFinding({source:1,quote:text,finding,risk:""},[{id:1,name:"Terms",text,start:0,documentId:1}],1,[]),false);
+  }
+});

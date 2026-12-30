@@ -18,6 +18,16 @@ export function checkFinding(item:Finding, passages:Passage[], stage:number, ris
   const quote = normalize(item.quote);
   const finding = normalize(item.finding);
   if (!source || quote.length<8 || !normalize(source.text).includes(quote) || !finding) return false;
+  // Reject role reversals and unsupported remedies even when the model approves them.
+  if (/\b(?:payment|invoice|interest)\b/i.test(quote)) {
+    if (/\bpayee\s+(?:(?:shall|must|should|will|to)\s+)?(?:make (?:the )?payment|pay\b)|\bpayer\s+(?:(?:shall|must|should|will|may|not)\s+)*charge\b/i.test(finding)) return false;
+    if (/\b(?:penalt(?:y|ies)|fines?|waiv\w*|unenforceable|not enforceable|not binding)\b/i.test(finding) && !/penalt|fine\b|waiv|enforce|binding/i.test(quote)) return false;
+    if (/\binterest\b/i.test(quote) && /(?:no |remove |eliminate |without |cancel |not charge )(?:any )?(?:late payment )?interest/i.test(finding) && !/waiv|no interest|interest.free/i.test(quote)) return false;
+    if (/\d+(?:\.\d+)?\s*%/.test(finding)) {
+      const period=(v:string)=>/per annum|annual|yearly|per year/i.test(v)?"year":/monthly|per month/i.test(v)?"month":"";
+      if(period(finding) && period(finding)!==period(quote)) return false;
+    }
+  }
   // A quoted amount or due date alone does not describe adverse exposure.
   if(stage===2 && /\b(?:amount|date|deadline|fee|price) (?:is|was) (?:fixed |set )?(?:at|on|for)\b/i.test(finding)
       && !/\b(?:could|may(?!\s+\d)|might|unless|without|expos\w*|miss\w*|penalt\w*|risk of)\b/i.test(finding))return false;
@@ -106,4 +116,38 @@ export function explicitRisks(passages:Passage[]): Finding[]{
     }
   }
   return results;
+}
+
+// Exact, standalone clauses only. Leave exceptions and unfamiliar wording to
+// the general reviewer. Never infer the receipt event or invent a tax rate.
+export function paymentEvidence(passages:Passage[],stage:number,risks:Finding[]):Finding[]{
+  const out:Finding[]=[];
+  for(const p of passages){
+    for(const quote of normalize(p.text).split(/(?<=[.!?])\s+/)){
+      const amount=/^The invoice amount is ([A-Z]{3} [\d,]+(?:\.\d+)?) excluding taxes\.$/.exec(quote);
+      const due=/^Payment is due within (\d+ (?:calendar|business) days) of receipt\.$/i.exec(quote);
+      const rate=/^Late payment interest is (\d+(?:\.\d+)?% (?:per annum|per month)), calculated as simple interest on the unpaid amount using a (36[056]-day year)\.$/i.exec(quote);
+      const wording=amount?[
+        `Invoice amount: ${amount[1]}, excluding taxes.`,
+        `The stated ${amount[1]} excludes taxes. Confirm applicable taxes separately.`,
+        "The payer could underestimate the total if applicable taxes are omitted.",
+        "The parties should itemize applicable taxes separately from the invoice amount before payment.\n\nCheck: Does the total reconcile with the tax breakdown?"
+      ]:due?[
+        `Payment is due within ${due[1]} of receipt.`,
+        `Count ${due[1]} from receipt. Confirm what must be received and how receipt is documented.`,
+        "The payer could miss the deadline if the parties disagree about when receipt occurred.",
+        `The parties should record the receipt event and date in writing and confirm the payment deadline within the stated ${due[1]} of receipt.\n\nCheck: Do both parties agree on the due date?`
+      ]:rate?[
+        `Late payment: ${rate[1]} simple interest on the unpaid amount using a ${rate[2]}.`,
+        `Apply ${rate[1]} as simple interest to the unpaid balance using a ${rate[2]}.`,
+        `The payer could be overcharged if ${rate[1]} is applied to amounts already paid.`,
+        `The parties should reconcile payments and calculate simple interest at ${rate[1]} only on the unpaid amount using a ${rate[2]}.\n\nCheck: Does the calculation reflect each payment?`
+      ]:null;
+      if(!wording)continue;
+      const risk=risks.find(r=>r.source===p.id && normalize(r.quote)===quote);
+      if(stage===3 && !risk)continue;
+      out.push({source:p.id,quote,risk:risk?.risk??"",finding:wording[stage]});
+    }
+  }
+  return out;
 }
