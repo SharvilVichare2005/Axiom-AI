@@ -102,7 +102,7 @@ export function localApi(docs:Doc[],profile:Profile,status:(s:string)=>void){
           if(profile.gpu){
             const {runReview}=await import("../../server/member-review");
             const supplement=coverage(selected);
-            await runReview(data.mode as Mode,selected,(system,input,schema)=>generate(profile,system,input,signal,status,schema),event=>emit("content" in event&&"index" in event?{...event,content:String(event.content)+supplement[Number(event.index)]}:event),signal,2);
+            await runReview(data.mode as Mode,selected,(system,input,schema)=>generate(profile,system,input,signal,status,schema),event=>emit("content" in event&&"index" in event?{...event,content:String(event.content)+supplement[Number(event.index)]}:event),signal,2,!!profile.cloud);
           }else evidenceReview(selected,emit);
           emit({done:true});
         }catch(e){if(!signal.aborted)emit({error:e instanceof Error?e.message:"Review unavailable."})}

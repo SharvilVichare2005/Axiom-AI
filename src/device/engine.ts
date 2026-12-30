@@ -1,6 +1,7 @@
 import {modelFor,type Profile} from "./modes";
 let worker:Worker|undefined;
 let busy=false;
+const available=new EventTarget();
 export function release(){worker?.terminate();worker=undefined}
 export async function generate(profile:Profile,system:string,input:string,signal:AbortSignal,status:(s:string)=>void,schema?:object):Promise<string>{
   signal.throwIfAborted();
@@ -14,7 +15,15 @@ export async function generate(profile:Profile,system:string,input:string,signal
   }
   while(busy){
     status("Waiting for on-device AI…")
-    await new Promise(resolve=>setTimeout(resolve,250))
+    await new Promise<void>(resolve=>{
+      const wake=()=>{
+        signal.removeEventListener("abort",wake);
+        available.removeEventListener("idle",wake);
+        resolve();
+      };
+      signal.addEventListener("abort",wake);
+      available.addEventListener("idle",wake);
+    })
     signal.throwIfAborted()
   }
   const model=modelFor(profile,!!schema);
@@ -24,7 +33,7 @@ export async function generate(profile:Profile,system:string,input:string,signal
     const stop=()=>{cleanup();release();reject(new Error("Analysis stopped."))};
 
     const timer=setTimeout(()=>{cleanup();release();reject(Error("Model loading timed out. Check your connection or choose Lite."))},900000);
-    const cleanup=()=>{clearTimeout(timer);signal.removeEventListener("abort",stop);busy=false;w.onmessage=null;w.onerror=null};
+    const cleanup=()=>{clearTimeout(timer);signal.removeEventListener("abort",stop);busy=false;w.onmessage=null;w.onerror=null;available.dispatchEvent(new Event("idle"))};
     const fail=(message:string)=>{cleanup();release();reject(Error("On-device AI unavailable. Try Lite or evidence only. "+message.slice(0,160)))};
     w.onerror=e=>fail(e.message||"Check browser GPU support.");
     w.onmessage=({data})=>{

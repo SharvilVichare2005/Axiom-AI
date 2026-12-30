@@ -183,17 +183,16 @@ export default function MemberChat(chat: Props) {
       </footer>
     </aside>
     <main className={"mc-main"+(mode?" mc-review":"")+(chatting&&!mode?" chatting":"")}>
-      <header><button className="mc-menu" aria-label="Open navigation" onClick={()=>setMenu(true)}><Menu size={19}/></button>
-        <AxiomMark size={26}/>{mode==="timeline"?"Legal Time Machine":review?.name || "Axiom AI Chat"}
-        <span>{p.device?.label ?? (p.demo ? "Shared demo Â· Sample files only" : p.ready===false ? "Document search" : mode==="timeline"?"Scenario lab":mode?"4 agents":"Legal assistant")}</span>
+      <div className="workspace-controls"><button className="mc-menu" aria-label="Open navigation" onClick={()=>setMenu(true)}><Menu size={19}/></button>
+        {p.device?.controls(locked||anyReview||p.busy,id=>select([...selected,id]),!!mode)}
+        {!p.device&&<span>{p.demo?"Shared demo · Sample files only":p.ready===false?"Document search":"Legal assistant"}</span>}
         {mode && <button className="mc-expand" aria-pressed={expanded}
           aria-label={expanded?"Restore sidebar":"Expand report"} title={expanded?"Restore sidebar (Esc)":"Expand report"}
           onClick={()=>setExpanded(value=>!value)}>
           {expanded?<Minimize2 size={17}/>:<Maximize2 size={17}/>}
           <b>{expanded?"Exit full screen":"Full screen"}</b>
         </button>}
-      </header>
-      {p.device?.controls(locked||anyReview||p.busy,id=>select([...selected,id]),!!mode)}
+            </div>
       <div hidden={mode!=="timeline"}><section className="mr twin">
         <div className="mr-title"><div><small>AXIOM AI / INTELLIGENCE</small><h1>Legal Time Machine</h1>
           <p>Trace a missed payment through your agreement and compare possible changes.</p></div><Blueprint index={2}/></div>
@@ -248,7 +247,7 @@ export default function MemberChat(chat: Props) {
             if(p.selected.length<min) library();else input.current?.focus();
           }}><Icon size={16}/>{title}</button>)}</div>}
       </div>
-      </>}<small className="mc-note">{p.device?.connected?"Files, URLs, reports and chats are saved. Administrators can access documents and reports.":p.device?"Files and chats stay in this tab. Refreshing clears them. Verify results against your agreement.":"Workspace admins can access files and reports. Encrypted records may sync to Nhost. Check answers against the originals."}</small>
+      </>}<small className="mc-note">{p.device?.label==="Evidence only"?"Manual checklist only. ":""}Axiom AI can make mistakes. Check important details against the original. {p.device?.connected?"Files, URLs, reports and chats are saved. Administrators can access documents and reports.":p.device?"Files and chats stay in this tab. Refreshing clears them.":"Workspace admins can access files and reports. Encrypted records may sync to Nhost. Check answers against the originals."}</small>
       {p.toast && <div role="status" className="toast">{p.toast}</div>}
       <input type="file" hidden ref={file} accept=".pdf,.txt,.docx,.md" onChange={e=>{
         const f=e.target.files?.[0]; if(f) p.upload(f,mode?id=>select([...selected,id]):undefined);e.target.value="";
@@ -345,7 +344,7 @@ function ReviewPage({pasteButton,p,tool,locked,working,setWorking,library,upload
         {working&&step!==4?<button onClick={()=>request.current?.abort()}>Stop</button>:<button className="mr-run" disabled={locked||p.selected.length<required} onClick={run}><Sparkles size={16}/>{step===4?"Run again":"Start review"}</button>}
       </div>
     </div>
-    <p>{p.device?.label==="Evidence only"?"Manual checklist only. No AI validation or comparison.":"Each stage checks quotes against extracted text and runs an AI cross-check."} See Clause analysis for text needing review. Check the original for OCR errors.</p>
+
     <div className="reader-bar"><strong>Review results</strong><small role="status">{parts.length} of 4 complete</small>
       <button aria-pressed={all} onClick={()=>setAll(!all)}>{all?"Focused view":"Compare agents"}</button>
     </div>

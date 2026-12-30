@@ -104,7 +104,7 @@ export default function Device({account,signOut,adminView}:{account?:string;sign
     open={id=>{setActive(id);setMessages(history.find(h=>h.id===id)?.messages||[]);select([])}} reset={reset}
     retry={()=>location.reload()} logout={()=>{if(signOut)return signOut();if(confirm("Clear local files and chats from this tab?"))location.reload()}} send={send} stop={()=>controller.current?.abort()}
     device={{connected:!!account,label,controls:(locked,attach,review)=><div className="device-bar">
-      <select aria-label="Processing mode" value={mode} disabled={locked||!!status} onChange={e=>{release();progress("");setError("");setMode(e.target.value)}}>
+      <select aria-label="Processing mode" title={label} value={mode} disabled={locked||!!status} onChange={e=>{release();progress("");setError("");setMode(e.target.value)}}>
         {account&&<option value="Cloud">Cloud AI - no model download</option>}
         <option value="Auto">Auto · {checking?"Checking…":auto.gpu?auto.tier:"No WebGPU"}</option>
         {["Advanced","Balanced","Lite"].map(t=><option key={t} disabled={!auto.gpu}>{t}</option>)}

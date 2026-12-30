@@ -40,7 +40,7 @@ export function Models({controls,owner,refresh}:{controls:Record<string,boolean>
  }catch(e){set(old=>({...old,[key]:String(e).slice(0,110)}))}
  finally{show("");release()}
  }
- return <><article className="settings-card"><h3>Model checks</h3><p>Hosted chat and four review stages use Cloudflare Workers AI, Llama 3.1 8B FP8 Fast. Local checks below run separately.</p>
+ return <><article className="settings-card"><h3>Model checks</h3><p>Each AI stage checks quotes against extracted text and runs an AI cross-check. See Clause analysis for text needing review. Check the original for OCR errors. Evidence-only mode uses a manual checklist without AI validation or comparison.</p><p>Hosted chat and four review stages use Cloudflare Workers AI, Llama 3.1 8B FP8 Fast. Local checks below run separately.</p>
  <p>WebLLM on this browser. One synthetic invoice tests amount, days and rate. This is not a measure of legal accuracy. First run downloads model weights.</p>
  {(["Lite","Balanced","Advanced"] as Tier[]).map(tier=><section key={tier}><h4>{tier}</h4>{[false,true].map(review=><div key={String(review)} className="document-row"><div className="doc-details"><b>{review?"Four-agent review":"Chat"} · {modelFor({tier,gpu:true,fp16:true},review).split("-q4")[0]}</b><small>4-bit · FP16 or FP32 · {scores[tier+review]||"Untested"}</small></div><button className="outline-button" disabled={!!status} onClick={()=>test(tier,review)}>Test</button></div>)}</section>)}
  <p>Evidence only uses keyword matching without a model.</p>

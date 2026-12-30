@@ -115,3 +115,10 @@ body .mc .mc-side h3{margin:12px 10px 6px}
  body .mc .chatting .mc-tools button:not(.mc-send) svg{display:none}
  body .mc .mc-main>header{padding:3px 8px}
 }
+.mc .workspace-controls{display:flex;align-items:center;gap:6px;padding:4px 2%;flex:none;min-width:0;font-size:12px;background:transparent}
+body .mc .workspace-controls .device-bar{flex:1;min-width:0;padding:0}
+body .mc .workspace-controls .mc-expand{padding:5px 9px;margin-left:auto;white-space:nowrap}
+body .mc .workspace-controls .mc-expand b{font-size:12px}
+body .mc .workspace-controls .mc-menu{padding:5px}
+body .mc .mc-main:not(.chatting):not(.mc-review) .workspace-controls{color:#effff7}
+@media(max-width:860px){.mc .workspace-controls{align-items:flex-start}.mc .workspace-controls .device-bar small{flex-basis:100%}}
