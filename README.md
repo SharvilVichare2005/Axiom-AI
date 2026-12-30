@@ -18,6 +18,8 @@ Both portals center a translucent sign-in form over the full-screen Horizon anim
 
 ![Admin sign-in](docs/admin-login.png)
 
+The top bar opens reviews, chat, uploads, Legal Time Machine and report history. Use Replay intro to see the Contour animation again. Owners and admins can return to the admin dashboard from the same bar. The sidebar retains the specialist review tools.
+
 The following screenshots use a sample account.
 
 ![Horizon chat workspace](docs/horizon-workspace.png)

@@ -8,7 +8,7 @@ import "./device.css";
 
 type Msg={role:string;content:string;sources?:{label:string;excerpt?:string}[]};
 const sample="Sample design agreement. Cedar Studio will deliver a website to Indigo Books by 1 May 2027. Invoice date: 1 April 2027. Invoice amount: INR 50,000. Payment is due within 15 days of invoice date. Late interest is 1% per month on outstanding principal. Indigo Books may terminate immediately without paying for completed work. Cedar Studio must transfer all source files.";
-export default function Device({account,signOut}:{account?:string;signOut?:()=>void}={}){
+export default function Device({account,signOut,adminView}:{account?:string;signOut?:()=>void;adminView?:(open:()=>void)=>React.ReactNode}={}){
   const [auto,setAuto]=useState<Profile>({tier:"Lite",gpu:false,fp16:false});
   const [mode,setMode]=useState(account?"Cloud":"Auto");
   const [checking,setChecking]=useState(true);
@@ -92,7 +92,7 @@ export default function Device({account,signOut}:{account?:string;signOut?:()=>v
     finally{setBusy(false);progress("")}
   }
   if(restoring)return <div className="opening">Opening past documents...</div>
-  return <MemberChat api={api} email={account||"Local session"} demo={false} busy={busy} uploading={uploading} loading={checking} failed={false} docs={docs} selected={selected} select={select}
+  return <MemberChat adminView={adminView} api={api} email={account||"Local session"} demo={false} busy={busy} uploading={uploading} loading={checking} failed={false} docs={docs} selected={selected} select={select}
     history={history} active={active} messages={messages} query={query} setQuery={setQuery} toast="" ready={true}
     upload={upload} remove={async id=>{
       if(account){

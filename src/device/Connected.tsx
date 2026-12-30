@@ -50,7 +50,7 @@ async function dashboardApi(path:string,init?:RequestInit){
  const data=action?{id:Number(action[1]),...JSON.parse(String(init?.body))}:{}
  return fetch(action?"/api/admin":path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(data)})
 }
-function Admin({logout,user}:{logout:()=>void,user:Session["user"]}){
+function Admin({logout,user,open}:{open:()=>void;logout:()=>void,user:Session["user"]}){
  const [mobile,toggle]=useState(false)
  const role=user.isOwner?"owner":"admin"
  return <div className="workspace-shell">
@@ -58,7 +58,7 @@ function Admin({logout,user}:{logout:()=>void,user:Session["user"]}){
  <div className="side-brand"><Wordmark/></div>
  <nav className="side-nav screenshot-nav"><div className="nav-section"><span className="side-label">Workspace</span>
  <button className="side-link selected" onClick={()=>{toggle(false);document.querySelector<HTMLButtonElement>(".adm-tabs button")?.click()}}><Grid2X2 size={17}/>Admin dashboard</button>
- <a className="side-link" href="/?device" target="_blank" rel="noopener"><MessageSquare size={17}/>Review workspace</a></div></nav>
+ <button className="side-link" onClick={open}><MessageSquare size={17}/>Review workspace</button></div></nav>
  <button className="profile" onClick={logout} aria-label="Sign out"><span className="profile-avatar">{user.email.slice(0,2).toUpperCase()}</span><span className="profile-copy"><b>{user.email}</b><small>{role}</small></span><LogOut size={17}/></button>
  </aside>
  {mobile&&<button className="scrim" onClick={()=>toggle(false)}/>}
@@ -88,5 +88,5 @@ function Portal(){
  async function logout(){try{await post("logout");location.reload()}catch{alert("Sign out failed. Please retry.")}}
  if(session===undefined)return <div className="opening">{error||"Opening Axiom..."}</div>
  if(!session)return <PortalAccess onSession={s=>{reveal(!matchMedia("(prefers-reduced-motion: reduce)").matches);set(s)}}/>
- return <>{welcome&&<ContourWelcome/>}{session.user.role==="member"?<Device account={session.user.email} signOut={logout}/>:<Admin user={session.user} logout={logout}/>}</>
+ return <>{welcome&&<ContourWelcome/>}<Device account={session.user.email} signOut={logout} adminView={session.user.role==="admin"||session.user.role==="owner"?open=><Admin user={session.user} logout={logout} open={open}/>:undefined}/></>
 }

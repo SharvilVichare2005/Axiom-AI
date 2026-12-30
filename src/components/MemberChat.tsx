@@ -1,11 +1,11 @@
-import {AxiomMark} from "./AxiomMark"
+import {AxiomMark,ContourWelcome} from "./AxiomMark"
 import Markdown from "react-markdown"
 import gfm from "remark-gfm"
 import { ClipboardPaste } from "lucide-react";
 import { TimeMachine } from "./TimeMachine";
 import {ReportHistory} from "../device/ReportHistory";
 import { History } from "lucide-react";
-import { Orb } from "./Orb";
+
 import {failure} from "./FailureHelp";
 import { ClientReport } from "./ClientReport";
 import { FileDownload } from "./FileDownload";
@@ -19,6 +19,7 @@ import { tools, stages, type Mode } from "../../shared/reviews";
 import { readJsonLines } from "../../shared/ndjson";
 
 type Props = {
+  adminView?:(open:()=>void)=>React.ReactNode;
   device?:{connected?:boolean;label:string;controls:(locked:boolean,attach:(id:number)=>void,review:boolean)=>React.ReactNode};
   api:(path:string,init?:RequestInit)=>Promise<Response>;
   email: string; demo: boolean; busy: boolean; uploading: boolean; loading: boolean; failed: boolean;
@@ -124,7 +125,31 @@ export default function MemberChat(chat: Props) {
     if (needsFiles) return p.docs.length ? library() : file.current?.click();
     if (!locked && p.query.trim()) {p.send(p.query === actions[1][2]); setMinimum(0);}
   }
-  return <div className={expanded?"mc mc-expanded":"mc"}>
+  const [admin,showAdmin]=useState(!!chat.adminView)
+  const [intro,replay]=useState(0)
+  useEffect(()=>{
+    if(!intro)return
+    const timer=setTimeout(()=>replay(0),3200)
+    return ()=>clearTimeout(timer)
+  },[intro])
+  function navigate(target?:typeof mode){
+    showAdmin(false);setMenu(false);setExpanded(false);setMode(target)
+  }
+  return <div className={chat.device?.connected?"axiom-shell":undefined}>
+    {chat.device?.connected&&<nav className="axiom-top" aria-label="Workspace shortcuts">
+      <Wordmark/>
+      <button onClick={()=>replay(n=>n+1)}>Replay intro</button>
+      <button disabled={locked} aria-pressed={!admin&&!mode&&!chatting} onClick={()=>{navigate();requestAnimationFrame(()=>document.querySelector(".mc-main")?.scrollTo(0,0))}}>Workspace</button>
+      <button disabled={locked} aria-pressed={!admin&&!!review} onClick={()=>navigate("full")}>Agent review</button>
+      <button disabled={locked} aria-pressed={!admin&&!mode&&chatting} onClick={()=>{navigate();requestAnimationFrame(()=>input.current?.focus())}}>AI chat</button>
+      <button disabled={locked||selected.length>=5} onClick={()=>{showAdmin(false);setMenu(false);file.current?.click()}}>Upload</button>
+      <button disabled={locked} aria-pressed={!admin&&mode==="timeline"} onClick={()=>navigate("timeline")}>Time Machine</button>
+      <ReportHistory locked={locked} closeMenu={()=>setMenu(false)}/>
+      {chat.adminView&&<button disabled={locked} aria-pressed={admin} onClick={()=>{setMenu(false);showAdmin(true)}}>Admin</button>}
+    </nav>}
+    {intro>0&&<ContourWelcome key={intro}/>}
+    {admin&&chat.adminView?.(()=>navigate())}
+    <div style={admin?{display:"none"}:undefined} className={expanded?"mc mc-expanded":"mc"}>
     {menu && <button className="mc-mask" aria-label="Close navigation" onClick={()=>setMenu(false)}/>}
     <aside className={"mc-side"+(menu?" visible":"")}>
       <Wordmark/>
@@ -183,7 +208,7 @@ export default function MemberChat(chat: Props) {
         {p.busy && p.messages.at(-1)?.role==="user" && <div className="mc-wait" role="status"><span className="ax-bars" aria-hidden="true"><i/><i/><i/><i/></span> {p.selected.length?"Reading your documents…":"Thinking…"}</div>}
       </div> : null}
       <div className="mc-stage">
-        {!chatting && <><Orb/><h1>How can I <em>help?</em></h1>
+        {!chatting && <><AxiomMark size={94}/><h1>How can I <em>help?</em></h1>
           <p>{p.ready===false ? "AI is offline. Attach a document to search its text." : "Ask a question or get help understanding your documents."}</p></>}
         {p.failed && <button className="mc-error" onClick={p.retry}>Files unavailable. Retry</button>}
         <div className="mc-box">
@@ -239,7 +264,7 @@ export default function MemberChat(chat: Props) {
         <button onClick={()=>dialog.current?.close()}>Done · {p.selected.length}/{mode==="timeline"?1:5}</button></footer>
       </dialog>
     </main>
-  </div>;
+  </div></div>;
 }
 
 type ReviewEvent = {downloadOnly?:boolean;brief?:string;step?:number;index?:number;content?:string;sources?:string[];error?:string;done?:boolean;id?:string};

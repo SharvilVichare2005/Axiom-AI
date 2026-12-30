@@ -64,3 +64,14 @@ body main.access .field{background:#ffffffc9;border-color:#355c504a}
 body main.access .access-switch a{color:#0a493c}
 @media(max-width:600px){body main.access{background-size:155% 100%,cover}}
 @media(prefers-reduced-transparency:reduce){body main.access .access-form{background:#edf8f2}}
+.axiom-shell{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+.axiom-shell>.mc,.axiom-shell>.workspace-shell{flex:1;min-height:0;height:auto}
+.axiom-shell .mc-side>.axiom-logo,.axiom-shell .side-brand{display:none}
+.axiom-top{display:flex;align-items:center;flex:none;overflow-x:auto;background:#051b1b;padding:10px 2vw;gap:4px;scrollbar-width:thin;scrollbar-color:#579786 transparent}
+.axiom-top .axiom-logo{font-size:22px;margin-right:12px;color:#fffaf1}
+.axiom-top button{white-space:nowrap;text-align:center;display:inline-flex;align-items:center;gap:6px;background:none;color:#f3fff9;font:500 14px var(--sans);border:0;border-radius:30px;padding:11px 14px;cursor:pointer}
+.axiom-top button:hover,.axiom-top button:focus-visible{background:#174039}
+.axiom-top button[aria-pressed=true]{background:#a6f3c8;color:#082c25}
+.axiom-top button:disabled{opacity:.55;cursor:default}
+.axiom-top button svg{display:none}
+@media(max-width:800px){.axiom-top{padding:8px;gap:2px}.axiom-top button{font-size:13px;padding:10px}.axiom-top .axiom-logo{font-size:19px}}
